@@ -11,25 +11,23 @@ const MyBookings = () => {
   const [loading, setLoading] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(null);
 
-  // Initialize Cashfree SDK
+  // Cashfree SDK. VITE_CASHFREE_MODE must match the server's CASHFREE_ENVIRONMENT
+  // ("sandbox" for test keys, "production" for live keys).
   const [cashfree, setCashfree] = useState(null);
+  const [payConfig, setPayConfig] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
 
   useEffect(() => {
-    const initializeCashfree = async () => {
-      try {
-        const cashfreeInstance = await load({
-          mode: "production",
-        });
+    const mode = import.meta.env.VITE_CASHFREE_MODE === "production" ? "production" : "sandbox";
+    load({ mode })
+      .then(setCashfree)
+      .catch((error) => console.error("Failed to initialize Cashfree SDK:", error));
+    axios
+      .get("/api/payments/config")
+      .then(({ data }) => setPayConfig(data))
+      .catch(() => setPayConfig({ enabled: false }));
+  }, [axios]);
 
-        setCashfree(cashfreeInstance);
-        console.log("Cashfree SDK initialized successfully");
-      } catch (error) {
-        console.error("Failed to initialize Cashfree SDK:", error);
-      }
-    };
-
-    initializeCashfree();
-  }, []);
   const fetchUserBookings = useCallback(async () => {
     setLoading(true);
     try {
@@ -62,70 +60,77 @@ const MyBookings = () => {
     }
   }, [user, fetchUserBookings]);
 
-  // Handle Pay Now button click
-  const handlePayNow = async (bookingId) => {
+  const errorOf = (error, fallback) => error?.response?.data?.message || error.message || fallback;
+
+  // Pay Now: create a Cashfree order and open checkout in this tab.
+  const handlePayNow = async (bookingId, phone) => {
+    if (!cashfree) {
+      toast.error("Payment gateway is loading. Please try again in a moment.");
+      return;
+    }
+    setProcessingPayment(bookingId);
     try {
-      setProcessingPayment(bookingId);
-
-      // Check if Cashfree SDK is initialized
-      if (!cashfree) {
-        toast.error(
-          "Payment gateway is initializing. Please wait a moment and try again.",
-        );
-        setProcessingPayment(null);
-        return;
-      }
-
-      // Create Cashfree payment order
-      const paymentResponse = await axios.post(
+      const { data } = await axios.post(
         "/api/payments/create-order",
-        { bookingId },
+        phone ? { bookingId, phone } : { bookingId },
         { headers: { Authorization: `Bearer ${await getToken()}` } },
       );
-
-      if (
-        paymentResponse.data.success &&
-        paymentResponse.data.paymentSessionId
-      ) {
-        // Clean the payment session ID (remove any whitespace or invalid characters)
-        let paymentSessionId = String(
-          paymentResponse.data.paymentSessionId,
-        ).trim();
-
-        // Remove any duplicate "paymentpayment" suffix if present
-        if (paymentSessionId.endsWith("paymentpayment")) {
-          paymentSessionId = paymentSessionId.replace(
-            /paymentpayment$/,
-            "payment",
-          );
-        }
-
-        // Log for debugging
-        console.log("Payment Session ID for checkout:", paymentSessionId);
-        console.log("Payment Session ID length:", paymentSessionId.length);
-
-        // Use Cashfree JS SDK to open checkout (as per documentation)
-        const checkoutOptions = {
-          paymentSessionId: paymentSessionId,
-          redirectTarget: "_self", // Opens in same tab
-        };
-
-        cashfree.checkout(checkoutOptions);
-      } else {
-        toast.error(
-          paymentResponse.data.message || "Failed to create payment order",
-        );
-        setProcessingPayment(null);
-      }
+      if (!data.success || !data.paymentSessionId) throw new Error(data.message || "Failed to create payment order");
+      cashfree.checkout({ paymentSessionId: String(data.paymentSessionId).trim(), redirectTarget: "_self" });
     } catch (error) {
-      const errorMessage =
-        error?.response?.data?.message ||
-        error.message ||
-        "Failed to initiate payment";
-      toast.error(errorMessage);
+      const code = error?.response?.data?.code;
       setProcessingPayment(null);
+      if (code === "PHONE_REQUIRED") {
+        const entered = window.prompt("Cashfree needs your 10-digit mobile number to take the payment:");
+        if (entered) return handlePayNow(bookingId, entered.trim());
+        return;
+      }
+      toast.error(errorOf(error, "Failed to start payment"));
+      if (code === "DATES_TAKEN") fetchUserBookings();
     }
   };
+
+  // Cancel: paid bookings are refunded by the cancellation policy.
+  const handleCancel = async (booking) => {
+    const msg = booking.isPaid
+      ? "Cancel this booking? Your refund depends on how close check-in is (see the Refund Policy)."
+      : "Cancel this unpaid booking?";
+    if (!window.confirm(msg)) return;
+    setCancelling(booking._id);
+    try {
+      const { data } = await axios.post(
+        `/api/bookings/${booking._id}/cancel`,
+        {},
+        { headers: { Authorization: `Bearer ${await getToken()}` } },
+      );
+      if (data.success) toast.success(data.message);
+      else toast.error(data.message);
+      fetchUserBookings();
+    } catch (error) {
+      toast.error(errorOf(error, "Failed to cancel booking"));
+    } finally {
+      setCancelling(null);
+    }
+  };
+
+  const statusOf = (b) => {
+    if (b.status === "cancelled") {
+      if (b.refund?.amount) {
+        const done = b.refund.status === "success";
+        return { dot: "bg-gray-400", text: `Cancelled · ₹${b.refund.amount} refund ${done ? "done" : b.refund.status === "failed" ? "delayed - our team will process it" : "in progress"}` };
+      }
+      return { dot: "bg-gray-400", text: "Cancelled" };
+    }
+    if (b.isPaid) return { dot: "bg-green-500", text: "Paid · Confirmed", cls: "text-green-600" };
+    const held = b.holdExpiresAt && new Date(b.holdExpiresAt) > new Date();
+    if (held) {
+      const t = new Date(b.holdExpiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return { dot: "bg-amber-500", text: `Unpaid · dates held until ${t}` };
+    }
+    return { dot: "bg-red-500", text: "Unpaid · hold expired, pay to re-check dates" };
+  };
+
+  const canCancel = (b) => b.status !== "cancelled" && new Date(b.checkInDate) >= new Date(new Date().setHours(0, 0, 0, 0));
 
   return (
     <div className="py-28 md:pb-35 md:pt-32 px-4 md:px-16 lg:px-24 xl:px-32">
@@ -206,30 +211,45 @@ const MyBookings = () => {
                 </div>
 
                 {/* Payment Status */}
-                <div className="flex flex-col items-start justify-center pt-3 pl-75">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`h-3 w-3 rounded-full ${booking.isPaid ? "bg-green-500" : "bg-red-500"}`}
-                    ></div>
-                    <p
-                      className={`text-sm ${booking.isPaid ? "text-green-500" : ""}`}
-                    >
-                      {booking.isPaid ? "Paid" : "Unpaid"}
+                <div className="flex flex-col items-start justify-center pt-3 md:pl-10">
+                  {(() => {
+                    const st = statusOf(booking);
+                    return (
+                      <div className="flex items-center gap-2">
+                        <div className={`h-3 w-3 rounded-full ${st.dot}`}></div>
+                        <p className={`text-sm ${st.cls || ""}`}>{st.text}</p>
+                      </div>
+                    );
+                  })()}
+                  {booking.extraRefunds?.length > 0 && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Extra payment of ₹{booking.extraRefunds.reduce((a, r) => a + (r.amount || 0), 0)} is being refunded automatically.
                     </p>
-                  </div>
-                  {!booking.isPaid && (
-                    <button
-                      onClick={() => handlePayNow(booking._id)}
-                      disabled={processingPayment === booking._id}
-                      className={`px-4 py-2 mt-4 text-sm border border-gray-400
-                    rounded-full hover:bg-gray-50 transition-all cursor-pointer
-                    ${processingPayment === booking._id ? "opacity-50 cursor-not-allowed" : ""}`}
-                    >
-                      {processingPayment === booking._id
-                        ? "Processing..."
-                        : "Pay Now"}
-                    </button>
                   )}
+                  <div className="flex gap-2 mt-4">
+                    {!booking.isPaid && booking.status !== "cancelled" && (
+                      payConfig && payConfig.enabled === false ? (
+                        <p className="text-xs text-gray-500">Online payment opens soon.</p>
+                      ) : (
+                        <button
+                          onClick={() => handlePayNow(booking._id)}
+                          disabled={processingPayment === booking._id}
+                          className={`px-4 py-2 text-sm border border-gray-400 rounded-full hover:bg-gray-50 transition-all cursor-pointer ${processingPayment === booking._id ? "opacity-50 cursor-not-allowed" : ""}`}
+                        >
+                          {processingPayment === booking._id ? "Processing..." : "Pay Now"}
+                        </button>
+                      )
+                    )}
+                    {canCancel(booking) && (
+                      <button
+                        onClick={() => handleCancel(booking)}
+                        disabled={cancelling === booking._id}
+                        className="px-4 py-2 text-sm text-red-600 border border-red-200 rounded-full hover:bg-red-50 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {cancelling === booking._id ? "Cancelling..." : "Cancel"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

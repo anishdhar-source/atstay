@@ -13,7 +13,6 @@ const PaymentCallback = () => {
     const verifyPayment = async () => {
       try {
         const orderId = searchParams.get('order_id');
-        const bookingId = searchParams.get('bookingId');
 
         if (!orderId) {
           toast.error('Payment verification failed - Order ID missing');
@@ -25,20 +24,22 @@ const PaymentCallback = () => {
           headers: { Authorization: `Bearer ${await getToken()}` }
         });
 
-        if (response.data.success) {
-          if (response.data.isPaid) {
-            toast.success('Payment successful! Booking confirmed.');
-            setTimeout(() => {
-              navigate('/my-bookings');
-            }, 2000);
-          } else {
-            toast.error('Payment failed or pending. Please try again.');
-            navigate('/my-bookings');
-          }
-        } else {
+        const { data } = response;
+        if (!data.success) {
           toast.error('Payment verification failed');
-          navigate('/my-bookings');
+        } else if (data.isPaid) {
+          toast.success('Payment successful! Booking confirmed.');
+        } else if (data.outcome === 'refunded') {
+          const why = data.reason === 'dates_taken'
+            ? 'these dates were booked by someone else before your payment arrived'
+            : data.reason === 'cancelled' ? 'the booking had been cancelled' : 'this booking was already paid';
+          toast.error(`Your payment will be refunded automatically because ${why}.`, { duration: 8000 });
+        } else if (data.orderStatus === 'ACTIVE') {
+          toast('Payment is still processing. We will confirm by email once Cashfree confirms it.');
+        } else {
+          toast.error('Payment was not completed. You can try again from My Bookings.');
         }
+        setTimeout(() => navigate('/my-bookings'), data.isPaid ? 2000 : 0);
       } catch (error) {
         const errorMessage = error?.response?.data?.message || error.message || 'Error verifying payment';
         toast.error(errorMessage);

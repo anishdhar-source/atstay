@@ -2,30 +2,36 @@ import transporter from "../configs/nodemailer.js";
 import Booking from "../models/Booking.js";
 import Hotel from "../models/Hotel.js";
 import Room from "../models/Room.js";
+import { createCashfreeRefund, holdMinutes, refundAmountFor } from "../configs/cashfree.js";
+import { claimNights, releaseNights } from "../utils/roomNights.js";
+
+const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+
+// Bookings that block a room for the given dates: paid bookings, and unpaid ones whose payment hold
+// hasn't expired. Unpaid bookings made before holds existed count only for the length of one hold.
+// A stay may start on the day another one ends.
+export const activeOverlapFilter = ({ room, checkInDate, checkOutDate, excludeId }) => {
+  const now = new Date();
+  const filter = {
+    room,
+    status: { $ne: "cancelled" },
+    checkInDate: { $lt: startOfDay(checkOutDate) },
+    checkOutDate: { $gt: startOfDay(checkInDate) },
+    $or: [
+      { isPaid: true },
+      { holdExpiresAt: { $gt: now } },
+      { holdExpiresAt: null, createdAt: { $gt: new Date(now.getTime() - holdMinutes() * 60000) } },
+    ],
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  return filter;
+};
 
 // Function to Check Availability of Room
-const checkAvailability = async ({ checkInDate, checkOutDate, room }) => {
+export const checkAvailability = async ({ checkInDate, checkOutDate, room, excludeId }) => {
   try {
-    // Normalize dates to start of day to avoid timezone issues
-    const checkIn = new Date(checkInDate);
-    checkIn.setHours(0, 0, 0, 0);
-    
-    const checkOut = new Date(checkOutDate);
-    checkOut.setHours(0, 0, 0, 0);
-
-    const bookings = await Booking.find({
-      room,
-      status: { $ne: 'cancelled' }, // Don't count cancelled bookings
-      $or: [
-        {
-          checkInDate: { $lte: checkOut },
-          checkOutDate: { $gte: checkIn },
-        }
-      ],
-    });
-
-    const isAvailable = bookings.length === 0;
-    return isAvailable;
+    const clashes = await Booking.countDocuments(activeOverlapFilter({ room, checkInDate, checkOutDate, excludeId }));
+    return clashes === 0;
   } catch (error) {
     // Return false on error to be safe
     return false;
@@ -91,7 +97,7 @@ export const checkAvailabilityAPI = async (req, res) => {
 // POST /api/bookings/book
 export const createBooking = async (req, res) => {
   try {
-    const { room, checkInDate, checkOutDate, guests, paymentMethod } = req.body;
+    const { room, checkInDate, checkOutDate, guests, paymentMethod, phone } = req.body;
 
     // Validate required fields
     if (!room || !checkInDate || !checkOutDate || !guests) {
@@ -195,9 +201,15 @@ export const createBooking = async (req, res) => {
 
     totalPrice = totalPrice * nights;
 
-    const paymentMethodValue = paymentMethod || "Pay At Hotel";
-    
-    // Always create booking as unpaid - user will pay from My Bookings page
+    const paymentMethodValue = paymentMethod || "Online";
+
+    // Optional mobile number for checkout; Cashfree needs a valid 10-digit Indian number.
+    const cleanPhone = String(phone || "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+    if (phone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      return res.status(400).json({ success: false, message: "Enter a valid 10-digit mobile number" });
+    }
+
+    // Booking starts unpaid and holds the room for a short time while the guest pays.
     const booking = await Booking.create({
       user,
       room,
@@ -207,10 +219,20 @@ export const createBooking = async (req, res) => {
       checkOutDate: checkOut,
       totalPrice,
       paymentMethod: paymentMethodValue,
-      isPaid: false, // Always unpaid initially - user pays from My Bookings
+      phone: cleanPhone,
+      isPaid: false,
       paymentStatus: "pending",
       status: "pending", // Booking pending until payment
+      holdExpiresAt: new Date(Date.now() + holdMinutes() * 60000),
     });
+
+    // Two guests can pass the availability check at the same moment. Holding each night with a
+    // unique lock means only one of them gets the room; the other booking is removed.
+    const held = await claimNights({ room, booking: booking._id, checkIn, checkOut, expiresAt: booking.holdExpiresAt });
+    if (!held) {
+      await Booking.deleteOne({ _id: booking._id });
+      return res.status(409).json({ success: false, message: "Room is not available for the selected dates" });
+    }
 
     // Send email notification (optional - won't fail booking if email fails)
     if (process.env.SENDER_EMAIL && process.env.SENDER_PASSWORD && userEmail) {
@@ -218,11 +240,11 @@ export const createBooking = async (req, res) => {
         const mailOptions = {
           from: process.env.SENDER_EMAIL,
           to: userEmail,
-          subject: 'Hotel Booking Confirmation - AtStay',
+          subject: 'Your AtStay booking is reserved - complete payment to confirm',
           html: `
               <h2>Your Booking Details</h2>
               <p>Dear ${userName},</p>
-              <p>Thank you for your booking! Here are your booking details:</p>
+              <p>Thank you for your booking! We're holding the room for ${holdMinutes()} minutes. Complete payment from My Bookings to confirm it. Here are your booking details:</p>
               <ul>
                   <li><strong>Booking ID:</strong> ${booking._id}</li>
                   <li><strong>Hotel Name:</strong> ${roomData.hotel.name}</li>
@@ -335,3 +357,70 @@ export const getHotelBookings = async (req, res) => {
   }
 };
 
+
+// API for a guest to cancel their booking. Paid bookings are refunded through Cashfree
+// by the cancellation policy: full refund FULL_REFUND_DAYS or more before check-in,
+// LATE_REFUND_PCT after that.
+// POST /api/bookings/:id/cancel
+export const cancelBooking = async (req, res) => {
+  try {
+    if (!req.user?._id) {
+      return res.status(401).json({ success: false, message: "Authentication required" });
+    }
+
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: "Booking not found" });
+    }
+    if (String(booking.user) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: "This booking does not belong to you" });
+    }
+    if (booking.status === "cancelled") {
+      return res.status(400).json({ success: false, message: "This booking is already cancelled" });
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (new Date(booking.checkInDate) < today) {
+      return res.status(400).json({ success: false, message: "Bookings can't be cancelled after check-in. Please contact AtStay support." });
+    }
+
+    const refundAmount = refundAmountFor(booking);
+    booking.status = "cancelled";
+    booking.cancelledAt = new Date();
+    booking.holdExpiresAt = null;
+
+    if (booking.isPaid && refundAmount > 0) {
+      const refundId = `REFUND_${booking._id}_${Date.now()}`;
+      booking.refund = { refundId, amount: refundAmount, status: "requested", at: new Date() };
+      await booking.save();
+      await releaseNights(booking._id);
+      try {
+        const r = await createCashfreeRefund(booking.paidOrderId || booking.paymentId, refundAmount, refundId, "Guest cancelled booking");
+        booking.refund.cfRefundId = r?.cf_refund_id ? String(r.cf_refund_id) : undefined;
+        booking.refund.status = String(r?.refund_status || "pending").toLowerCase();
+        booking.paymentStatus = refundAmount >= booking.totalPrice ? "refunded" : "partially_refunded";
+      } catch (error) {
+        // The booking stays cancelled; the AtStay team can retry the refund from Cashfree.
+        booking.refund.status = "failed";
+        booking.refund.error = error.message;
+      }
+      await booking.save();
+    } else {
+      await booking.save();
+      await releaseNights(booking._id);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: booking.isPaid
+        ? refundAmount > 0
+          ? `Booking cancelled. ₹${refundAmount} will be refunded to your original payment method in 5–7 working days.`
+          : "Booking cancelled. This booking isn't eligible for a refund under the cancellation policy."
+        : "Booking cancelled.",
+      refundAmount,
+      refundStatus: booking.refund?.status || null,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || "Failed to cancel booking" });
+  }
+};

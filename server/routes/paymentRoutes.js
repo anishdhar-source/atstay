@@ -1,8 +1,11 @@
 import express from "express";
 import { protect } from "../middleware/authMiddleware.js";
-import { createCashfreeOrder, verifyPayment, cashfreeWebhook } from "../controllers/paymentController.js";
+import { createCashfreeOrder, verifyPayment, cashfreeWebhook, paymentConfig } from "../controllers/paymentController.js";
 
 const paymentRouter = express.Router();
+
+// Is online payment switched on? (public)
+paymentRouter.get("/config", paymentConfig);
 
 // Create payment order (protected route)
 paymentRouter.post("/create-order", protect, createCashfreeOrder);

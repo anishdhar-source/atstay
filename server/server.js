@@ -27,6 +27,8 @@ const app = express();
 
 // Rate limiting
 const limiter = rateLimit({
+  // Cashfree and Clerk call these from their own servers; never rate-limit them.
+  skip: (req) => req.originalUrl.startsWith("/api/payments/webhook") || req.originalUrl.startsWith("/api/clerk"),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100, // limit each IP to 100 requests per windowMs
   message: { success: false, message: 'Too many requests, please try again later.' },
@@ -64,12 +66,17 @@ app.use(cors({
 }));
 
 
-// Middleware to parse JSON
-app.use(express.json({ limit: '10mb' }));
-app.use(clerkMiddleware());
-
-// Use express.raw() only for Clerk webhook route to handle raw buffer
+// Clerk webhook needs the raw body for its signature check, so it goes before express.json().
 app.use("/api/clerk", express.raw({ type: 'application/json' }), clerkWebhooks);
+
+// Parse JSON, keeping the exact bytes for the Cashfree webhook signature check.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    if (req.originalUrl.startsWith("/api/payments/webhook")) req.rawBody = Buffer.from(buf);
+  },
+}));
+app.use(clerkMiddleware());
 
 // Health check endpoint
 app.get("/health", (req, res) => {
