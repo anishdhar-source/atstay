@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { assets } from '../assets/assets';
 import { useAppContext } from '../context/AppContext.jsx';
-import StarRating from '../components/StarRating';
 import { useSearchParams } from 'react-router-dom';
 
 const CheckBox = ({ label, selected = true, onChange = () => {} }) => {
@@ -46,7 +45,9 @@ const AllRooms = () => {
 
   const roomTypes = ['Single Bed', 'Double Bed', 'Luxury Room', 'Family Suite'];
 
-  const priceRanges = ['0 to 500', '500 to 1000', '1000 to 2000', '2000 to 3000'];
+  const priceRanges = ['0 to 2000', '2000 to 3000', '3000 to 4000', '4000 to 100000'];
+  const fmt = (n) => `${currency}${Number(n).toLocaleString('en-IN')}`;
+  const priceLabel = (range) => { const [min, max] = range.split(' to ').map(Number); return min === 0 ? `Under ${fmt(max)}` : max >= 100000 ? `${fmt(min)} and above` : `${fmt(min)} to ${fmt(max)}`; };
 
   const sortOptions = ['Price Low to High', 'Price High to Low', 'Newest First'];
 
@@ -107,10 +108,9 @@ const AllRooms = () => {
       <div>
         {/* Main Title */}
         <div className="flex flex-col items-start text-left">
-          <h1 className="font-playfair text-4xl md:text-[40px]">Hotel Rooms</h1>
+          <h1 className="font-playfair text-4xl md:text-[40px]">Homestays</h1>
           <p className="text-sm md:text-base text-gray-500/90 mt-2 max-w-174">
-            Take advantage of our limited-time offers and special packages to enhance your stay
-            and create unforgettable memories.
+            Homestays across India. Filter by room type and price, and sort to find your stay.
           </p>
         </div>
 
@@ -159,10 +159,6 @@ const AllRooms = () => {
                   {room?.hotel?.name}
                 </p>
 
-                <div className="flex items-center">
-                  <StarRating />
-                  <p className="ml-2">200+ reviews</p>
-                </div>
 
                 <div className="flex items-center gap-1 text-gray-500 mt-2 text-sm">
                   <img src={assets.locationIcon} alt="location-icon" />
@@ -240,7 +236,7 @@ const AllRooms = () => {
             {priceRanges.map((range, index) => (
               <CheckBox
                 key={index}
-                label={`${currency} ${range}`}
+                label={priceLabel(range)}
                 selected={selectedFilters.priceRange.includes(range)}
                 onChange={(checked) => handleFilterChange(checked, range, 'priceRange')}
               />

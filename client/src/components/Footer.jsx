@@ -10,22 +10,9 @@ const Footer = () => {
           <div className='max-w-80'>
             <img src={assets.logo} alt="AtStay logo" className='mb-4 h-8 md:h-9 invert opacity-80' />
             <p className='text-sm'>
-              AtStay is your gateway to exclusive and luxurious accommodations around the world. Discover unique stays, personalized service, and unforgettable experiences with us.
+              AtStay helps you find and book homestays across India, from Himalayan villages to Kerala's backwaters.
             </p>
-            <div className='flex items-center gap-3 mt-4'>
-              <a href="#" aria-label="Visit our Instagram" className="hover:opacity-70 transition-opacity">
-                <img src={assets.instagramIcon} alt='Instagram' className='w-6' />
-              </a>
-              <a href="#" aria-label="Visit our Facebook" className="hover:opacity-70 transition-opacity">
-                <img src={assets.facebookIcon} alt="Facebook" className='w-6' />
-              </a>
-              <a href="#" aria-label="Visit our Twitter" className="hover:opacity-70 transition-opacity">
-                <img src={assets.twitterIcon} alt="Twitter" className='w-6' />
-              </a>
-              <a href="#" aria-label="Visit our LinkedIn" className="hover:opacity-70 transition-opacity">
-                <img src={assets.linkendinIcon} alt="LinkedIn" className='w-6' />
-              </a>
-            </div>
+            
           </div>
 
           <div>
@@ -36,7 +23,6 @@ const Footer = () => {
               <li><a href="/careers">Careers</a></li>
               <li><a href="/press">Press</a></li>
               <li><a href="/blog">Blog</a></li>
-              <li><a href="">Partners</a></li>
             </ul>
           </div>
 
@@ -44,7 +30,7 @@ const Footer = () => {
             <p className='font-playfair text-lg text-gray-800'>SUPPORT</p>
             <ul className='mt-3 flex flex-col gap-2 text-sm'>
               <li><a href="/help-center">Help Center</a></li>
-              <li><a href="safety-information">Safety Information</a></li>
+              <li><a href="/safety-information">Safety Information</a></li>
               <li><Link to="/refund-policy">Cancellation Options</Link></li>
               <li><Link to="/contact">Contact Us</Link></li>
               <li><a href="/accessibility">Accessibility</a></li>

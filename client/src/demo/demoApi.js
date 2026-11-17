@@ -21,7 +21,7 @@ export const DEMO_PEOPLE = {
   host: { id: "demo_host", username: "Rajesh Negi", email: "rajesh@demo.atstay" },
 };
 export const PERSONA_KEY = "atstay_demo_user";
-const DB_KEY = "atstay_demo_db_v2";
+const DB_KEY = "atstay_demo_db_v3"; // v3: homestay descriptions
 const HOLD_MIN = 30, FULL_REFUND_DAYS = 7, LATE_REFUND_PCT = 50;
 
 const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
@@ -34,9 +34,9 @@ const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slic
 
 function seed() {
   const hotels = [
-    { _id: "h_bhimkothi", name: "Bhimkothi Boutique Homestay", address: "Sadar Bazar, Ram Kund, Jaisalmer, Rajasthan", city: "Jaisalmer", contact: "+91 90000 00001", owner: "demo_owner_2" },
-    { _id: "h_mowgli", name: "Mowgli Town", address: "Tapovan, Laxman Jhula Road, Rishikesh, Uttarakhand", city: "Rishikesh", contact: "+91 98100 00001", owner: "demo_host" },
-    { _id: "h_shimla", name: "Shimla Hills Cottage", address: "Mashobra Road, Shimla, Himachal Pradesh", city: "Shimla", contact: "+91 90000 00003", owner: "demo_owner_3" },
+    { _id: "h_bhimkothi", name: "Bhimkothi Boutique Homestay", address: "Sadar Bazar, Ram Kund, Jaisalmer, Rajasthan", city: "Jaisalmer", contact: "+91 90000 00001", owner: "demo_owner_2", about: "A restored sandstone haveli a short walk from Jaisalmer Fort, with hand-block bedspreads, jharokha windows and a rooftop where dinner is served under the desert sky." },
+    { _id: "h_mowgli", name: "Mowgli Town", address: "Tapovan, Laxman Jhula Road, Rishikesh, Uttarakhand", city: "Rishikesh", contact: "+91 98100 00001", owner: "demo_host", about: "Pine-panelled rooms on a forested ridge above the Ganga, with a bonfire lawn and trails that start at the gate." },
+    { _id: "h_shimla", name: "Shimla Hills Cottage", address: "Mashobra Road, Shimla, Himachal Pradesh", city: "Shimla", contact: "+91 90000 00003", owner: "demo_owner_3", about: "A terraced family house on the Mashobra road, with valley-facing balconies, a kitchen garden that supplies the table and heaters for winter nights." },
   ];
   const r = (_id, hotel, roomType, pricePerNight, amenities, images) => ({ _id, hotel, roomType, pricePerNight, amenities, images, isAvailable: true, createdAt: "2026-10-01T00:00:00.000Z" });
   const rooms = [

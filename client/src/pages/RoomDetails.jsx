@@ -2,7 +2,6 @@ import React, { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import {assets, facilityIcons} from '../assets/assets'
 import { useEffect } from 'react'
-import StarRating from '../components/StarRating'
 import { useAppContext } from './../context/AppContext'
 import { roomCommonData } from '../assets/assets'
 import toast from 'react-hot-toast';
@@ -164,15 +163,9 @@ const RoomDetails = () => {
       <div className='flex flex-col md:flex-row items-start md:items-center gap-2'>
         <h1 className='text-3xl md:text-4xl font-playfair'> 
           {room.hotel.name} <span className='font-inter text-sm'>({room.roomType})</span></h1>
-        <p className='text-xs font-inter py-1.5 px-3 text-white bg-orange-500 rounded-full'>20% OFF</p>
       </div>
 
 
-      {/* Room Rating */}
-      <div className='flex items-center gap-1 mt-1'>
-        <StarRating />
-        <p className='ml-2 mt-1'>300+ Reviews</p>
-      </div>
 
 
       {/* Room Address */}
@@ -201,7 +194,7 @@ const RoomDetails = () => {
       {/* Room Highights */}
       <div className='flex flex-col md:flex-row md:justify-between mt-10'>
           <div className='flex flex-col'>
-            <h1 className = 'text-3xl md:text-4xl font-playfair'>Experience Luxury like Never Before</h1>
+            <h1 className = 'text-3xl md:text-4xl font-playfair'>{room.roomType} in {room.hotel.city}</h1>
             <div className='flex flex-wrap items-center mt-3 mb-6 gap-4'>
               {room.amenities.map((item, index)=>(
 
@@ -283,24 +276,19 @@ const RoomDetails = () => {
        </div>
 
        <div className='max-w-3xl border-y border-gray-300 my-15 py-10 text-gray-500'>
-        <p>Guests will be allocated on the ground floor according to availability.
-          You get a comfortable Two bedroom apartment has a true city feeling.
-          The price quoted is for two guest,at the guest slot please mark the number of guests
-          to get the exact price for groups. The Guests will be allocated ground floor according to 
-          availability. You get the comfortable two bedroom apartment that has a true city feeling.
-        </p>
+        {room.hotel.about && <p className='mb-4'>{room.hotel.about}</p>}
+        <p>You're booking a {room.roomType.toLowerCase()} at {room.hotel.name}, {room.hotel.city}. The price shown is for the room per night, taxes included.</p>
        </div>
 
        {/* Hosted By */}
        <div className='flex flex-col items-start gap-4'>
         <div className='flex gap-4'>
-          <img src={room.hotel.owner?.image || "https://via.placeholder.com/72"} alt={`Host ${room.hotel.name}`} className='h-14 w-14 md:h-18 md:w-18 rounded-full' />
+          {room.hotel.owner?.image
+            ? <img src={room.hotel.owner.image} alt={`Host of ${room.hotel.name}`} className='h-14 w-14 md:h-18 md:w-18 rounded-full object-cover' />
+            : <div aria-hidden="true" className='h-14 w-14 md:h-18 md:w-18 rounded-full bg-gray-100 text-gray-700 grid place-items-center text-lg font-medium'>{room.hotel.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</div>}
           <div>
             <p className='text-lg md:text-xl'>Hosted by {room.hotel.name}</p>
-            <div className='flex items-center mt-1'>
-              <StarRating />
-              <p className='ml-2'>300+ reviews</p>
-            </div>
+            <p className='text-gray-500 mt-1'>{room.hotel.address}</p>
           </div>
 
         </div>

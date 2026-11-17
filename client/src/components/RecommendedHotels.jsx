@@ -28,7 +28,7 @@ const RecommendedHotels = () =>
     return recommended.length > 0 && (
         <div className = 'flex flex-col items-center px-6 md:px-16 lg:px-24 bg-slate-50 py-20'>
 
-            <Title title = 'Recommended Hotels' subTitle = 'Discover our hanpicked selection of exceptional properties around the world, offering unparalleled luxury and unforgettable experiences.'/>
+            <Title title = 'Recommended for You' subTitle = 'Stays in the places you searched for recently.'/>
 
 
             <div className = 'flex flex-wrap items-stretch justify-center gap-6 mt-20'>

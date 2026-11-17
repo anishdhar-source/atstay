@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { assets } from "../assets/assets";
 
-const HotelCard  = ({room, index}) =>
+const HotelCard  = ({room}) =>
 {
     return (
 <Link   
@@ -17,21 +17,12 @@ const HotelCard  = ({room, index}) =>
     className="w-full h-[200px] object-cover flex-none"
   />
 
-  {index % 2 === 0 && (
-    <p className='px-3 py-1 absolute top-3 left-3 text-xs bg-white text-gray-800 font-medium rounded-full'>
-      Best seller
-    </p>
-  )}
-
   <div className='p-4 pt-5 flex flex-col flex-1'>
     <div className='flex items-start justify-between gap-3'>
       <p className='font-playfair text-xl font-medium text-gray-800 leading-snug line-clamp-2 min-h-[3.4rem]'>
         {room.hotel.name}
       </p>
-      <div className='flex items-center gap-1 flex-none mt-1' aria-label="Rating: 4.5 stars">
-        <img src={assets.starIconFilled} alt="star" /> 
-        <span>4.5</span>
-      </div>
+      
     </div>
 
     <div className='flex items-start gap-1 text-sm mt-1 min-h-[2.5rem]'>

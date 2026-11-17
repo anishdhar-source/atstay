@@ -39,6 +39,7 @@ const Navbar = () => {
         const handleScroll = () => {
             setIsScrolled(location.pathname !== '/' || window.scrollY > 10);
         };
+        handleScroll(); // inner pages start with the solid bar so the menu is readable
         window.addEventListener("scroll", handleScroll);
         return () => window.removeEventListener("scroll", handleScroll);
     }, [location.pathname]);

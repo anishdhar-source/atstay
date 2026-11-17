@@ -10,11 +10,11 @@ const FeaturedDestination = () => {
       <div className="flex flex-col items-center px-6 md:px-16 lg:px-24 bg-slate-50 py-20">
         <Title
           title="Featured Destination"
-          subTitle="Discover our hanpicked selection of exceptional properties around the world, offering unparalleled luxury and unforgettable experiences."
+          subTitle="Handpicked homestays across India, with real photos and clear prices."
         />
 
         <div className="flex flex-wrap items-stretch justify-center gap-6 mt-20">
-          {rooms.slice(0, 4).map((room, index) => (
+          {rooms.filter((r, i, all) => all.findIndex((x) => x.hotel?._id === r.hotel?._id) === i).slice(0, 4).map((room, index) => (
             <HotelCard key={room._id} room={room} index={index} />
           ))}
         </div>
