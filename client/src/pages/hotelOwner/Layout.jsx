@@ -5,16 +5,19 @@ import { Outlet } from 'react-router-dom'
 import { useAppContext } from '../../context/AppContext'
 
 const Layout = () => {
-  const {isOwner, navigate} = useAppContext()
+  const {isOwner, ownerChecked, navigate} = useAppContext()
 
   useEffect(()=>
   {
-    if(!isOwner)
+    // Wait until we know who's signed in, then send non-hosts back to the home page.
+    if(ownerChecked && !isOwner)
     {
       navigate('/')
     }
 
-  },[isOwner])
+  },[isOwner, ownerChecked, navigate])
+
+  if (!isOwner) return <div className='min-h-screen grid place-items-center text-gray-500'>Loading your dashboard…</div>
 
   return (
     <div className='flex flex-col h-screen'>

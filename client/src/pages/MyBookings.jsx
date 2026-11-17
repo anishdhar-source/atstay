@@ -4,6 +4,7 @@ import { assets } from "../assets/assets";
 import { useAppContext } from "../context/AppContext";
 import toast from "react-hot-toast";
 import { load } from "@cashfreepayments/cashfree-js";
+import { DEMO_MODE } from "../demo/demoApi";
 
 const MyBookings = () => {
   const { axios, getToken, user } = useAppContext();
@@ -64,7 +65,7 @@ const MyBookings = () => {
 
   // Pay Now: create a Cashfree order and open checkout in this tab.
   const handlePayNow = async (bookingId, phone) => {
-    if (!cashfree) {
+    if (!cashfree && !DEMO_MODE) {
       toast.error("Payment gateway is loading. Please try again in a moment.");
       return;
     }
@@ -76,6 +77,12 @@ const MyBookings = () => {
         { headers: { Authorization: `Bearer ${await getToken()}` } },
       );
       if (!data.success || !data.paymentSessionId) throw new Error(data.message || "Failed to create payment order");
+      if (DEMO_MODE) {
+        // Test site: skip Cashfree's page and go straight to the return step, as after a successful test payment.
+        toast.success("Test payment approved. No money was charged.");
+        window.location.assign(`/payment/callback?bookingId=${bookingId}&order_id=${encodeURIComponent(data.orderId)}`);
+        return;
+      }
       cashfree.checkout({ paymentSessionId: String(data.paymentSessionId).trim(), redirectTarget: "_self" });
     } catch (error) {
       const code = error?.response?.data?.code;
