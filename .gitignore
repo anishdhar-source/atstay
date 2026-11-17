@@ -2,3 +2,8 @@ node_modules/
 .env
 .env.local
 dist/
+.netlify
+node_modules
+dist
+.env
+AtStay-Cashfree-code.zip

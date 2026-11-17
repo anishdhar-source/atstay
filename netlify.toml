@@ -1,0 +1,22 @@
+# AtStay test site on Netlify: React client from client/dist, Express API as a function.
+[build]
+  # Install the API and client dependencies, then build the React client.
+  command = "npm ci --prefix server && npm ci --prefix client && npm run build"
+  publish = "client/dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# API and Cashfree webhook go to the function.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# Single-page app: every other path loads index.html (React Router handles it).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

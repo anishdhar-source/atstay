@@ -26,7 +26,7 @@ const connectDB = async () => {
     } catch (error) {
         console.error(`❌ MongoDB connection error: ${error.message}`);
         // Don't exit in test environment
-        if (process.env.NODE_ENV !== 'test') {
+        if (process.env.NODE_ENV !== 'test' && !process.env.NETLIFY && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
             process.exit(1);
         }
         throw error;

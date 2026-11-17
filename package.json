@@ -1,0 +1,12 @@
+{
+  "name": "atstay",
+  "private": true,
+  "type": "module",
+  "description": "AtStay: React client (client/) and Express API (server/). On Netlify the API runs as netlify/functions/api.mjs.",
+  "scripts": {
+    "build": "npm --prefix client run build"
+  },
+  "dependencies": {
+    "serverless-http": "^3.2.0"
+  }
+}

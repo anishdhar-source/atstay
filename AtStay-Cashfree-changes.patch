@@ -1,0 +1,1525 @@
+diff --git a/CASHFREE_SETUP.md b/CASHFREE_SETUP.md
+new file mode 100644
+index 0000000..869607a
+--- /dev/null
++++ b/CASHFREE_SETUP.md
+@@ -0,0 +1,49 @@
++# Cashfree setup for AtStay
++
++The payment code is ready. Until the keys below are added, the site shows
++"Online payment opens soon" on unpaid bookings instead of an error.
++
++## 1. Get test keys (no real money)
++1. Log in at merchant.cashfree.com and switch to **Test mode**.
++2. Developers → API Keys → copy **App ID** and **Secret Key**.
++
++## 2. Add them to the backend (never commit them to git)
++See `server/.env.cashfree.example`. Set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`,
++`CASHFREE_ENVIRONMENT=sandbox`, `FRONTEND_URL`, `BACKEND_URL`. Redeploy.
++
++## 3. Frontend
++Set `VITE_CASHFREE_MODE=sandbox` (see `client/.env.cashfree.example`). Redeploy.
++
++## 4. Webhook (confirms payments even if the guest closes the tab)
++Cashfree dashboard → Developers → Webhooks → add
++`https://<BACKEND_URL>/api/payments/webhook`
++Subscribe to: Payment success, Payment failed, Payment user dropped, Refund status.
++Use webhook version 2023-08-01.
++
++## 5. Test in sandbox
++- Book a room → My Bookings → Pay Now → pay with Cashfree's test card/UPI.
++- Check the booking turns "Paid · Confirmed".
++- Cancel a paid booking → refund shows "in progress", then "done" after the refund webhook.
++- Check field names against Cashfree's docs during this test (order_status, payment_status,
++  refund_status, cf_payment_id, payment_group). The code follows API version 2023-08-01.
++
++## 6. Go live
++Get KYC approved, switch to Production keys, set `CASHFREE_ENVIRONMENT=production` and
++`VITE_CASHFREE_MODE=production`, add the same webhook in Production mode.
++
++## What changed in the code
++| Problem in the original | Fix |
++|---|---|
++| Webhook always rejected (raw body never saved) | `server.js` keeps raw bytes for `/api/payments/webhook` |
++| Clerk webhook broke (JSON parsed before raw) | `/api/clerk` mounted before `express.json` |
++| Webhooks could be rate-limited | Limiter skips webhook routes |
++| Unpaid bookings blocked rooms forever | 30-min hold (`holdExpiresAt`), re-checked on Pay Now |
++| Two guests could book the same nights at once | `RoomNight` lock per room per night (unique index) |
++| Back-to-back stays blocked | Check-out day no longer counts as booked |
++| New Pay Now lost payments from an older tab | Every order kept in `paymentOrders` |
++| Paid twice / paid after cancel / dates lost | Automatic refund (`extraRefunds`) |
++| Missing statuses (expired, user dropped, refunds) | Added to the booking model |
++| Client hard-coded to production | `VITE_CASHFREE_MODE` |
++| No cancellation | `POST /api/bookings/:id/cancel` with policy-based Cashfree refund |
++| No phone = no payment | Guest can enter a mobile number at Pay Now |
++| Commission not tracked | `commissionPct` saved on each paid booking |
+diff --git a/client/.env.cashfree.example b/client/.env.cashfree.example
+new file mode 100644
+index 0000000..457eff8
+--- /dev/null
++++ b/client/.env.cashfree.example
+@@ -0,0 +1,2 @@
++# Must match the server's CASHFREE_ENVIRONMENT
++VITE_CASHFREE_MODE=sandbox
+diff --git a/client/src/pages/MyBookings.jsx b/client/src/pages/MyBookings.jsx
+index 54f4f54..e811dad 100644
+--- a/client/src/pages/MyBookings.jsx
++++ b/client/src/pages/MyBookings.jsx
+@@ -11,25 +11,23 @@ const MyBookings = () => {
+   const [loading, setLoading] = useState(false);
+   const [processingPayment, setProcessingPayment] = useState(null);
+ 
+-  // Initialize Cashfree SDK
++  // Cashfree SDK. VITE_CASHFREE_MODE must match the server's CASHFREE_ENVIRONMENT
++  // ("sandbox" for test keys, "production" for live keys).
+   const [cashfree, setCashfree] = useState(null);
++  const [payConfig, setPayConfig] = useState(null);
++  const [cancelling, setCancelling] = useState(null);
+ 
+   useEffect(() => {
+-    const initializeCashfree = async () => {
+-      try {
+-        const cashfreeInstance = await load({
+-          mode: "production",
+-        });
+-
+-        setCashfree(cashfreeInstance);
+-        console.log("Cashfree SDK initialized successfully");
+-      } catch (error) {
+-        console.error("Failed to initialize Cashfree SDK:", error);
+-      }
+-    };
++    const mode = import.meta.env.VITE_CASHFREE_MODE === "production" ? "production" : "sandbox";
++    load({ mode })
++      .then(setCashfree)
++      .catch((error) => console.error("Failed to initialize Cashfree SDK:", error));
++    axios
++      .get("/api/payments/config")
++      .then(({ data }) => setPayConfig(data))
++      .catch(() => setPayConfig({ enabled: false }));
++  }, [axios]);
+ 
+-    initializeCashfree();
+-  }, []);
+   const fetchUserBookings = useCallback(async () => {
+     setLoading(true);
+     try {
+@@ -62,71 +60,78 @@ const MyBookings = () => {
+     }
+   }, [user, fetchUserBookings]);
+ 
+-  // Handle Pay Now button click
+-  const handlePayNow = async (bookingId) => {
++  const errorOf = (error, fallback) => error?.response?.data?.message || error.message || fallback;
++
++  // Pay Now: create a Cashfree order and open checkout in this tab.
++  const handlePayNow = async (bookingId, phone) => {
++    if (!cashfree) {
++      toast.error("Payment gateway is loading. Please try again in a moment.");
++      return;
++    }
++    setProcessingPayment(bookingId);
+     try {
+-      setProcessingPayment(bookingId);
+-
+-      // Check if Cashfree SDK is initialized
+-      if (!cashfree) {
+-        toast.error(
+-          "Payment gateway is initializing. Please wait a moment and try again.",
+-        );
+-        setProcessingPayment(null);
++      const { data } = await axios.post(
++        "/api/payments/create-order",
++        phone ? { bookingId, phone } : { bookingId },
++        { headers: { Authorization: `Bearer ${await getToken()}` } },
++      );
++      if (!data.success || !data.paymentSessionId) throw new Error(data.message || "Failed to create payment order");
++      cashfree.checkout({ paymentSessionId: String(data.paymentSessionId).trim(), redirectTarget: "_self" });
++    } catch (error) {
++      const code = error?.response?.data?.code;
++      setProcessingPayment(null);
++      if (code === "PHONE_REQUIRED") {
++        const entered = window.prompt("Cashfree needs your 10-digit mobile number to take the payment:");
++        if (entered) return handlePayNow(bookingId, entered.trim());
+         return;
+       }
++      toast.error(errorOf(error, "Failed to start payment"));
++      if (code === "DATES_TAKEN") fetchUserBookings();
++    }
++  };
+ 
+-      // Create Cashfree payment order
+-      const paymentResponse = await axios.post(
+-        "/api/payments/create-order",
+-        { bookingId },
++  // Cancel: paid bookings are refunded by the cancellation policy.
++  const handleCancel = async (booking) => {
++    const msg = booking.isPaid
++      ? "Cancel this booking? Your refund depends on how close check-in is (see the Refund Policy)."
++      : "Cancel this unpaid booking?";
++    if (!window.confirm(msg)) return;
++    setCancelling(booking._id);
++    try {
++      const { data } = await axios.post(
++        `/api/bookings/${booking._id}/cancel`,
++        {},
+         { headers: { Authorization: `Bearer ${await getToken()}` } },
+       );
++      if (data.success) toast.success(data.message);
++      else toast.error(data.message);
++      fetchUserBookings();
++    } catch (error) {
++      toast.error(errorOf(error, "Failed to cancel booking"));
++    } finally {
++      setCancelling(null);
++    }
++  };
+ 
+-      if (
+-        paymentResponse.data.success &&
+-        paymentResponse.data.paymentSessionId
+-      ) {
+-        // Clean the payment session ID (remove any whitespace or invalid characters)
+-        let paymentSessionId = String(
+-          paymentResponse.data.paymentSessionId,
+-        ).trim();
+-
+-        // Remove any duplicate "paymentpayment" suffix if present
+-        if (paymentSessionId.endsWith("paymentpayment")) {
+-          paymentSessionId = paymentSessionId.replace(
+-            /paymentpayment$/,
+-            "payment",
+-          );
+-        }
+-
+-        // Log for debugging
+-        console.log("Payment Session ID for checkout:", paymentSessionId);
+-        console.log("Payment Session ID length:", paymentSessionId.length);
+-
+-        // Use Cashfree JS SDK to open checkout (as per documentation)
+-        const checkoutOptions = {
+-          paymentSessionId: paymentSessionId,
+-          redirectTarget: "_self", // Opens in same tab
+-        };
+-
+-        cashfree.checkout(checkoutOptions);
+-      } else {
+-        toast.error(
+-          paymentResponse.data.message || "Failed to create payment order",
+-        );
+-        setProcessingPayment(null);
++  const statusOf = (b) => {
++    if (b.status === "cancelled") {
++      if (b.refund?.amount) {
++        const done = b.refund.status === "success";
++        return { dot: "bg-gray-400", text: `Cancelled · ₹${b.refund.amount} refund ${done ? "done" : b.refund.status === "failed" ? "delayed - our team will process it" : "in progress"}` };
+       }
+-    } catch (error) {
+-      const errorMessage =
+-        error?.response?.data?.message ||
+-        error.message ||
+-        "Failed to initiate payment";
+-      toast.error(errorMessage);
+-      setProcessingPayment(null);
++      return { dot: "bg-gray-400", text: "Cancelled" };
++    }
++    if (b.isPaid) return { dot: "bg-green-500", text: "Paid · Confirmed", cls: "text-green-600" };
++    const held = b.holdExpiresAt && new Date(b.holdExpiresAt) > new Date();
++    if (held) {
++      const t = new Date(b.holdExpiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
++      return { dot: "bg-amber-500", text: `Unpaid · dates held until ${t}` };
+     }
++    return { dot: "bg-red-500", text: "Unpaid · hold expired, pay to re-check dates" };
+   };
+ 
++  const canCancel = (b) => b.status !== "cancelled" && new Date(b.checkInDate) >= new Date(new Date().setHours(0, 0, 0, 0));
++
+   return (
+     <div className="py-28 md:pb-35 md:pt-32 px-4 md:px-16 lg:px-24 xl:px-32">
+       <Title
+@@ -206,30 +211,45 @@ const MyBookings = () => {
+                 </div>
+ 
+                 {/* Payment Status */}
+-                <div className="flex flex-col items-start justify-center pt-3 pl-75">
+-                  <div className="flex items-center gap-2">
+-                    <div
+-                      className={`h-3 w-3 rounded-full ${booking.isPaid ? "bg-green-500" : "bg-red-500"}`}
+-                    ></div>
+-                    <p
+-                      className={`text-sm ${booking.isPaid ? "text-green-500" : ""}`}
+-                    >
+-                      {booking.isPaid ? "Paid" : "Unpaid"}
++                <div className="flex flex-col items-start justify-center pt-3 md:pl-10">
++                  {(() => {
++                    const st = statusOf(booking);
++                    return (
++                      <div className="flex items-center gap-2">
++                        <div className={`h-3 w-3 rounded-full ${st.dot}`}></div>
++                        <p className={`text-sm ${st.cls || ""}`}>{st.text}</p>
++                      </div>
++                    );
++                  })()}
++                  {booking.extraRefunds?.length > 0 && (
++                    <p className="text-xs text-gray-500 mt-1">
++                      Extra payment of ₹{booking.extraRefunds.reduce((a, r) => a + (r.amount || 0), 0)} is being refunded automatically.
+                     </p>
+-                  </div>
+-                  {!booking.isPaid && (
+-                    <button
+-                      onClick={() => handlePayNow(booking._id)}
+-                      disabled={processingPayment === booking._id}
+-                      className={`px-4 py-2 mt-4 text-sm border border-gray-400
+-                    rounded-full hover:bg-gray-50 transition-all cursor-pointer
+-                    ${processingPayment === booking._id ? "opacity-50 cursor-not-allowed" : ""}`}
+-                    >
+-                      {processingPayment === booking._id
+-                        ? "Processing..."
+-                        : "Pay Now"}
+-                    </button>
+                   )}
++                  <div className="flex gap-2 mt-4">
++                    {!booking.isPaid && booking.status !== "cancelled" && (
++                      payConfig && payConfig.enabled === false ? (
++                        <p className="text-xs text-gray-500">Online payment opens soon.</p>
++                      ) : (
++                        <button
++                          onClick={() => handlePayNow(booking._id)}
++                          disabled={processingPayment === booking._id}
++                          className={`px-4 py-2 text-sm border border-gray-400 rounded-full hover:bg-gray-50 transition-all cursor-pointer ${processingPayment === booking._id ? "opacity-50 cursor-not-allowed" : ""}`}
++                        >
++                          {processingPayment === booking._id ? "Processing..." : "Pay Now"}
++                        </button>
++                      )
++                    )}
++                    {canCancel(booking) && (
++                      <button
++                        onClick={() => handleCancel(booking)}
++                        disabled={cancelling === booking._id}
++                        className="px-4 py-2 text-sm text-red-600 border border-red-200 rounded-full hover:bg-red-50 transition-all cursor-pointer disabled:opacity-50"
++                      >
++                        {cancelling === booking._id ? "Cancelling..." : "Cancel"}
++                      </button>
++                    )}
++                  </div>
+                 </div>
+               </div>
+             ))}
+diff --git a/client/src/pages/PaymentCallback.jsx b/client/src/pages/PaymentCallback.jsx
+index 0f37785..f2bec6b 100644
+--- a/client/src/pages/PaymentCallback.jsx
++++ b/client/src/pages/PaymentCallback.jsx
+@@ -13,7 +13,6 @@ const PaymentCallback = () => {
+     const verifyPayment = async () => {
+       try {
+         const orderId = searchParams.get('order_id');
+-        const bookingId = searchParams.get('bookingId');
+ 
+         if (!orderId) {
+           toast.error('Payment verification failed - Order ID missing');
+@@ -25,20 +24,22 @@ const PaymentCallback = () => {
+           headers: { Authorization: `Bearer ${await getToken()}` }
+         });
+ 
+-        if (response.data.success) {
+-          if (response.data.isPaid) {
+-            toast.success('Payment successful! Booking confirmed.');
+-            setTimeout(() => {
+-              navigate('/my-bookings');
+-            }, 2000);
+-          } else {
+-            toast.error('Payment failed or pending. Please try again.');
+-            navigate('/my-bookings');
+-          }
+-        } else {
++        const { data } = response;
++        if (!data.success) {
+           toast.error('Payment verification failed');
+-          navigate('/my-bookings');
++        } else if (data.isPaid) {
++          toast.success('Payment successful! Booking confirmed.');
++        } else if (data.outcome === 'refunded') {
++          const why = data.reason === 'dates_taken'
++            ? 'these dates were booked by someone else before your payment arrived'
++            : data.reason === 'cancelled' ? 'the booking had been cancelled' : 'this booking was already paid';
++          toast.error(`Your payment will be refunded automatically because ${why}.`, { duration: 8000 });
++        } else if (data.orderStatus === 'ACTIVE') {
++          toast('Payment is still processing. We will confirm by email once Cashfree confirms it.');
++        } else {
++          toast.error('Payment was not completed. You can try again from My Bookings.');
+         }
++        setTimeout(() => navigate('/my-bookings'), data.isPaid ? 2000 : 0);
+       } catch (error) {
+         const errorMessage = error?.response?.data?.message || error.message || 'Error verifying payment';
+         toast.error(errorMessage);
+diff --git a/server/.env.cashfree.example b/server/.env.cashfree.example
+new file mode 100644
+index 0000000..e0dfc85
+--- /dev/null
++++ b/server/.env.cashfree.example
+@@ -0,0 +1,16 @@
++# ---- Cashfree payments (add to the backend's environment, e.g. Vercel → Settings → Environment Variables) ----
++# Test mode keys: merchant.cashfree.com → switch to Test mode → Developers → API Keys
++CASHFREE_APP_ID=
++CASHFREE_SECRET_KEY=
++# "sandbox" with test keys, "production" with live keys
++CASHFREE_ENVIRONMENT=sandbox
++
++# Public HTTPS addresses (Cashfree returns guests and sends webhooks here)
++FRONTEND_URL=https://atstay.in
++BACKEND_URL=https://at-stay-t89k.vercel.app
++
++# Booking money rules (defaults shown)
++PAYMENT_HOLD_MINUTES=30   # unpaid booking holds the room this long
++COMMISSION_PCT=15         # AtStay commission, saved on each paid booking
++FULL_REFUND_DAYS=7        # cancel this many days or more before check-in = full refund
++LATE_REFUND_PCT=50        # refund % for later cancellations
+diff --git a/server/configs/cashfree.js b/server/configs/cashfree.js
+new file mode 100644
+index 0000000..b0bd42e
+--- /dev/null
++++ b/server/configs/cashfree.js
+@@ -0,0 +1,59 @@
++import axios from "axios";
++
++// Cashfree Payment Gateway (PG) API, version 2023-08-01.
++export const CASHFREE_API_VERSION = "2023-08-01";
++
++export const getCashfreeBaseUrl = () => {
++  // CASHFREE_BASE_URL is only for local testing against a fake Cashfree server.
++  if (process.env.CASHFREE_BASE_URL) return process.env.CASHFREE_BASE_URL.trim().replace(/\/+$/, "");
++  const environment = process.env.CASHFREE_ENVIRONMENT?.trim().toLowerCase();
++  return environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
++};
++
++export const cashfreeApiCall = async (endpoint, method = "POST", data = null) => {
++  const config = {
++    method,
++    url: `${getCashfreeBaseUrl()}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`,
++    headers: {
++      "x-client-id": process.env.CASHFREE_APP_ID,
++      "x-client-secret": process.env.CASHFREE_SECRET_KEY,
++      "x-api-version": CASHFREE_API_VERSION,
++      "Content-Type": "application/json",
++      Accept: "application/json",
++    },
++    timeout: 20000,
++  };
++  if (data) config.data = data;
++  try {
++    const response = await axios(config);
++    return response.data;
++  } catch (error) {
++    console.error("Cashfree API Error:", error.response?.data || error.message);
++    throw new Error(error.response?.data?.message || error.message || "Cashfree API error");
++  }
++};
++
++// Refund part or all of a paid order. refundId must be unique per refund.
++export const createCashfreeRefund = (orderId, amount, refundId, note) =>
++  cashfreeApiCall(`/orders/${encodeURIComponent(orderId)}/refunds`, "POST", {
++    refund_amount: Math.round(amount * 100) / 100,
++    refund_id: refundId,
++    refund_note: (note || "AtStay booking refund").substring(0, 100),
++  });
++
++// ---- Booking money rules (set in the server's environment) ----
++const num = (v, d) => (Number.isFinite(Number(v)) && v !== undefined && v !== "" ? Number(v) : d);
++export const holdMinutes = () => num(process.env.PAYMENT_HOLD_MINUTES, 30);
++export const commissionPct = () => num(process.env.COMMISSION_PCT, 15);
++export const fullRefundDays = () => num(process.env.FULL_REFUND_DAYS, 7);
++export const lateRefundPct = () => num(process.env.LATE_REFUND_PCT, 50);
++
++const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
++
++// Refund owed if a paid booking is cancelled today.
++export const refundAmountFor = (booking, now = new Date()) => {
++  if (!booking.isPaid) return 0;
++  const days = Math.round((startOfDay(booking.checkInDate) - startOfDay(now)) / 86400000);
++  const pct = days >= fullRefundDays() ? 100 : lateRefundPct();
++  return Math.round((booking.totalPrice * pct) / 100 * 100) / 100;
++};
+diff --git a/server/controllers/bookingController.js b/server/controllers/bookingController.js
+index 2d12338..b4b2a23 100644
+--- a/server/controllers/bookingController.js
++++ b/server/controllers/bookingController.js
+@@ -2,30 +2,36 @@ import transporter from "../configs/nodemailer.js";
+ import Booking from "../models/Booking.js";
+ import Hotel from "../models/Hotel.js";
+ import Room from "../models/Room.js";
++import { createCashfreeRefund, holdMinutes, refundAmountFor } from "../configs/cashfree.js";
++import { claimNights, releaseNights } from "../utils/roomNights.js";
++
++const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
++
++// Bookings that block a room for the given dates: paid bookings, and unpaid ones whose payment hold
++// hasn't expired. Unpaid bookings made before holds existed count only for the length of one hold.
++// A stay may start on the day another one ends.
++export const activeOverlapFilter = ({ room, checkInDate, checkOutDate, excludeId }) => {
++  const now = new Date();
++  const filter = {
++    room,
++    status: { $ne: "cancelled" },
++    checkInDate: { $lt: startOfDay(checkOutDate) },
++    checkOutDate: { $gt: startOfDay(checkInDate) },
++    $or: [
++      { isPaid: true },
++      { holdExpiresAt: { $gt: now } },
++      { holdExpiresAt: null, createdAt: { $gt: new Date(now.getTime() - holdMinutes() * 60000) } },
++    ],
++  };
++  if (excludeId) filter._id = { $ne: excludeId };
++  return filter;
++};
+ 
+ // Function to Check Availability of Room
+-const checkAvailability = async ({ checkInDate, checkOutDate, room }) => {
++export const checkAvailability = async ({ checkInDate, checkOutDate, room, excludeId }) => {
+   try {
+-    // Normalize dates to start of day to avoid timezone issues
+-    const checkIn = new Date(checkInDate);
+-    checkIn.setHours(0, 0, 0, 0);
+-    
+-    const checkOut = new Date(checkOutDate);
+-    checkOut.setHours(0, 0, 0, 0);
+-
+-    const bookings = await Booking.find({
+-      room,
+-      status: { $ne: 'cancelled' }, // Don't count cancelled bookings
+-      $or: [
+-        {
+-          checkInDate: { $lte: checkOut },
+-          checkOutDate: { $gte: checkIn },
+-        }
+-      ],
+-    });
+-
+-    const isAvailable = bookings.length === 0;
+-    return isAvailable;
++    const clashes = await Booking.countDocuments(activeOverlapFilter({ room, checkInDate, checkOutDate, excludeId }));
++    return clashes === 0;
+   } catch (error) {
+     // Return false on error to be safe
+     return false;
+@@ -91,7 +97,7 @@ export const checkAvailabilityAPI = async (req, res) => {
+ // POST /api/bookings/book
+ export const createBooking = async (req, res) => {
+   try {
+-    const { room, checkInDate, checkOutDate, guests, paymentMethod } = req.body;
++    const { room, checkInDate, checkOutDate, guests, paymentMethod, phone } = req.body;
+ 
+     // Validate required fields
+     if (!room || !checkInDate || !checkOutDate || !guests) {
+@@ -195,9 +201,15 @@ export const createBooking = async (req, res) => {
+ 
+     totalPrice = totalPrice * nights;
+ 
+-    const paymentMethodValue = paymentMethod || "Pay At Hotel";
+-    
+-    // Always create booking as unpaid - user will pay from My Bookings page
++    const paymentMethodValue = paymentMethod || "Online";
++
++    // Optional mobile number for checkout; Cashfree needs a valid 10-digit Indian number.
++    const cleanPhone = String(phone || "").replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
++    if (phone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
++      return res.status(400).json({ success: false, message: "Enter a valid 10-digit mobile number" });
++    }
++
++    // Booking starts unpaid and holds the room for a short time while the guest pays.
+     const booking = await Booking.create({
+       user,
+       room,
+@@ -207,22 +219,32 @@ export const createBooking = async (req, res) => {
+       checkOutDate: checkOut,
+       totalPrice,
+       paymentMethod: paymentMethodValue,
+-      isPaid: false, // Always unpaid initially - user pays from My Bookings
++      phone: cleanPhone,
++      isPaid: false,
+       paymentStatus: "pending",
+       status: "pending", // Booking pending until payment
++      holdExpiresAt: new Date(Date.now() + holdMinutes() * 60000),
+     });
+ 
++    // Two guests can pass the availability check at the same moment. Holding each night with a
++    // unique lock means only one of them gets the room; the other booking is removed.
++    const held = await claimNights({ room, booking: booking._id, checkIn, checkOut, expiresAt: booking.holdExpiresAt });
++    if (!held) {
++      await Booking.deleteOne({ _id: booking._id });
++      return res.status(409).json({ success: false, message: "Room is not available for the selected dates" });
++    }
++
+     // Send email notification (optional - won't fail booking if email fails)
+     if (process.env.SENDER_EMAIL && process.env.SENDER_PASSWORD && userEmail) {
+       try {
+         const mailOptions = {
+           from: process.env.SENDER_EMAIL,
+           to: userEmail,
+-          subject: 'Hotel Booking Confirmation - AtStay',
++          subject: 'Your AtStay booking is reserved - complete payment to confirm',
+           html: `
+               <h2>Your Booking Details</h2>
+               <p>Dear ${userName},</p>
+-              <p>Thank you for your booking! Here are your booking details:</p>
++              <p>Thank you for your booking! We're holding the room for ${holdMinutes()} minutes. Complete payment from My Bookings to confirm it. Here are your booking details:</p>
+               <ul>
+                   <li><strong>Booking ID:</strong> ${booking._id}</li>
+                   <li><strong>Hotel Name:</strong> ${roomData.hotel.name}</li>
+@@ -335,3 +357,70 @@ export const getHotelBookings = async (req, res) => {
+   }
+ };
+ 
++
++// API for a guest to cancel their booking. Paid bookings are refunded through Cashfree
++// by the cancellation policy: full refund FULL_REFUND_DAYS or more before check-in,
++// LATE_REFUND_PCT after that.
++// POST /api/bookings/:id/cancel
++export const cancelBooking = async (req, res) => {
++  try {
++    if (!req.user?._id) {
++      return res.status(401).json({ success: false, message: "Authentication required" });
++    }
++
++    const booking = await Booking.findById(req.params.id);
++    if (!booking) {
++      return res.status(404).json({ success: false, message: "Booking not found" });
++    }
++    if (String(booking.user) !== String(req.user._id)) {
++      return res.status(403).json({ success: false, message: "This booking does not belong to you" });
++    }
++    if (booking.status === "cancelled") {
++      return res.status(400).json({ success: false, message: "This booking is already cancelled" });
++    }
++    const today = new Date();
++    today.setHours(0, 0, 0, 0);
++    if (new Date(booking.checkInDate) < today) {
++      return res.status(400).json({ success: false, message: "Bookings can't be cancelled after check-in. Please contact AtStay support." });
++    }
++
++    const refundAmount = refundAmountFor(booking);
++    booking.status = "cancelled";
++    booking.cancelledAt = new Date();
++    booking.holdExpiresAt = null;
++
++    if (booking.isPaid && refundAmount > 0) {
++      const refundId = `REFUND_${booking._id}_${Date.now()}`;
++      booking.refund = { refundId, amount: refundAmount, status: "requested", at: new Date() };
++      await booking.save();
++      await releaseNights(booking._id);
++      try {
++        const r = await createCashfreeRefund(booking.paidOrderId || booking.paymentId, refundAmount, refundId, "Guest cancelled booking");
++        booking.refund.cfRefundId = r?.cf_refund_id ? String(r.cf_refund_id) : undefined;
++        booking.refund.status = String(r?.refund_status || "pending").toLowerCase();
++        booking.paymentStatus = refundAmount >= booking.totalPrice ? "refunded" : "partially_refunded";
++      } catch (error) {
++        // The booking stays cancelled; the AtStay team can retry the refund from Cashfree.
++        booking.refund.status = "failed";
++        booking.refund.error = error.message;
++      }
++      await booking.save();
++    } else {
++      await booking.save();
++      await releaseNights(booking._id);
++    }
++
++    return res.status(200).json({
++      success: true,
++      message: booking.isPaid
++        ? refundAmount > 0
++          ? `Booking cancelled. ₹${refundAmount} will be refunded to your original payment method in 5–7 working days.`
++          : "Booking cancelled. This booking isn't eligible for a refund under the cancellation policy."
++        : "Booking cancelled.",
++      refundAmount,
++      refundStatus: booking.refund?.status || null,
++    });
++  } catch (error) {
++    return res.status(500).json({ success: false, message: error.message || "Failed to cancel booking" });
++  }
++};
+diff --git a/server/controllers/paymentController.js b/server/controllers/paymentController.js
+index 4b2ce5f..2aed9d1 100644
+--- a/server/controllers/paymentController.js
++++ b/server/controllers/paymentController.js
+@@ -1,339 +1,354 @@
+-
+ import Booking from "../models/Booking.js";
+ import Room from "../models/Room.js";
+-import axios from "axios";
+ import crypto from "crypto";
+ import { getAuth, clerkClient } from "@clerk/express";
++import { cashfreeApiCall, createCashfreeRefund, holdMinutes, commissionPct } from "../configs/cashfree.js";
++import { checkAvailability } from "./bookingController.js";
++import { claimNights, releaseNights } from "../utils/roomNights.js";
+ 
+-// Cashfree configuration
+-const CASHFREE_API_VERSION = "2023-08-01";
+-
+-const getCashfreeBaseUrl = () => {
+-  const environment = process.env.CASHFREE_ENVIRONMENT
+-    ?.trim()
+-    .toLowerCase();
++const PHONE_RE = /^[6-9]\d{9}$/;
+ 
+-  return environment === "production"
+-    ? "https://api.cashfree.com/pg"
+-    : "https://sandbox.cashfree.com/pg";
++const cleanPhone = (value) => {
++  let phone = String(value || "").replace(/\D/g, "");
++  if (phone.length === 12 && phone.startsWith("91")) phone = phone.slice(2);
++  return PHONE_RE.test(phone) ? phone : "";
+ };
+ 
+-// Cashfree API helper
+-const cashfreeApiCall = async (endpoint, method = "POST", data = null) => {
+-  const config = {
+-    method,
+-    url: `${getCashfreeBaseUrl()}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`,
+-    headers: {
+-      "x-client-id": process.env.CASHFREE_APP_ID,
+-      "x-client-secret": process.env.CASHFREE_SECRET_KEY,
+-      "x-api-version": CASHFREE_API_VERSION,
+-      "Content-Type": "application/json",
+-      Accept: "application/json",
+-    },
+-  };
+-
+-  if (data) config.data = data;
+-
++// Guest's mobile number from their Clerk profile (used only if the booking has none).
++const getClerkPhone = async (req) => {
+   try {
+-    const response = await axios(config);
+-    return response.data;
++    const { userId } = getAuth(req);
++    if (!userId) return "";
++    const clerkUser = await clerkClient.users.getUser(userId);
++    return cleanPhone(clerkUser?.phoneNumbers?.[0]?.phoneNumber);
+   } catch (error) {
+-    console.error("Cashfree API Error:", error.response?.data || error.message);
+-    throw new Error(
+-      error.response?.data?.message || error.message || "Cashfree API error"
+-    );
++    console.error("Unable to fetch Clerk phone:", error.message);
++    return "";
+   }
+ };
+ 
+-// Get valid customer phone from Clerk
+-const getCustomerPhone = async (req) => {
+-  let phone = "";
++const ownerOf = (booking) => booking.user?._id?.toString() || String(booking.user);
+ 
+-  try {
+-    const { userId } = getAuth(req);
++// A booking can have several Cashfree orders (one per checkout attempt).
++const findBookingByOrder = (orderId) =>
++  Booking.findOne({ $or: [{ paymentOrders: orderId }, { paymentId: orderId }] });
+ 
+-    if (userId) {
+-      const clerkUser = await clerkClient.users.getUser(userId);
+-      const phoneNumber = clerkUser?.phoneNumbers?.[0]?.phoneNumber || "";
+-
+-      phone = phoneNumber.replace(/\D/g, "");
+-
+-      if (phone.length === 12 && phone.startsWith("91")) {
+-        phone = phone.slice(2);
+-      }
+-    }
+-  } catch (error) {
+-    console.error("Unable to fetch Clerk phone:", error.message);
+-  }
+-
+-  return /^[6-9]\d{9}$/.test(phone) ? phone : "";
+-};
++const cleanUrl = (value, fallback) => (value || fallback).trim().replace(/\/+$/, "");
+ 
+ // CREATE CASHFREE ORDER
+-// POST /api/payments/create-order
++// POST /api/payments/create-order  { bookingId, phone? }
+ export const createCashfreeOrder = async (req, res) => {
+   try {
+-    const { bookingId } = req.body;
+-
++    const { bookingId } = req.body || {};
+     if (!bookingId) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Booking ID is required",
+-      });
++      return res.status(400).json({ success: false, message: "Booking ID is required" });
+     }
+-
+     if (!process.env.CASHFREE_APP_ID || !process.env.CASHFREE_SECRET_KEY) {
+-      return res.status(500).json({
++      return res.status(503).json({
+         success: false,
+-        message: "Cashfree credentials are not configured",
++        code: "PAYMENTS_NOT_CONFIGURED",
++        message: "Online payment isn't switched on yet. Please try again later.",
+       });
+     }
+ 
+-    const frontendUrl = (
+-      process.env.FRONTEND_URL || "https://atstay.in"
+-    ).trim().replace(/\/+$/, "");
+-
+-    const backendUrl = (
+-      process.env.BACKEND_URL || "https://at-stay-t89k.vercel.app"
+-    ).trim().replace(/\/+$/, "");
+-
++    const frontendUrl = cleanUrl(process.env.FRONTEND_URL, "https://atstay.in");
++    const backendUrl = cleanUrl(process.env.BACKEND_URL, "https://at-stay-t89k.vercel.app");
+     if (!frontendUrl.startsWith("https://") || !backendUrl.startsWith("https://")) {
+-      return res.status(500).json({
+-        success: false,
+-        message: "Frontend and backend URLs must use HTTPS",
+-      });
++      return res.status(500).json({ success: false, message: "Frontend and backend URLs must use HTTPS" });
+     }
+-
+     if (!req.user?._id) {
+-      return res.status(401).json({
+-        success: false,
+-        message: "Authentication required",
+-      });
++      return res.status(401).json({ success: false, message: "Authentication required" });
+     }
+ 
+-    const booking = await Booking.findById(bookingId).populate("room hotel user");
+-
++    const booking = await Booking.findById(bookingId);
+     if (!booking) {
+-      return res.status(404).json({
+-        success: false,
+-        message: "Booking not found",
+-      });
++      return res.status(404).json({ success: false, message: "Booking not found" });
+     }
+-
+-    const bookingUserId =
+-      booking.user?._id?.toString() ||
+-      booking.user?.toString() ||
+-      String(booking.user);
+-
+-    if (bookingUserId !== String(req.user._id)) {
+-      return res.status(403).json({
+-        success: false,
+-        message: "This booking does not belong to you",
+-      });
++    if (ownerOf(booking) !== String(req.user._id)) {
++      return res.status(403).json({ success: false, message: "This booking does not belong to you" });
+     }
+-
+     if (booking.isPaid) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Booking is already paid",
+-      });
++      return res.status(400).json({ success: false, message: "Booking is already paid" });
++    }
++    if (booking.status === "cancelled") {
++      return res.status(400).json({ success: false, message: "This booking was cancelled. Please book again." });
+     }
+ 
+-    const roomData = await Room.findById(
+-      booking.room?._id || booking.room
+-    ).populate("hotel");
+-
+-    if (!roomData || !roomData.hotel) {
+-      return res.status(404).json({
+-        success: false,
+-        message: "Room or hotel not found",
++    // The hold ran out: take the dates again if nobody else has them.
++    const now = new Date();
++    const holdUntil = new Date(now.getTime() + holdMinutes() * 60000);
++    if (!booking.holdExpiresAt || booking.holdExpiresAt <= now) {
++      const free = await checkAvailability({
++        room: booking.room,
++        checkInDate: booking.checkInDate,
++        checkOutDate: booking.checkOutDate,
++        excludeId: booking._id,
+       });
++      const held = free && (await claimNights({
++        room: booking.room,
++        booking: booking._id,
++        checkIn: booking.checkInDate,
++        checkOut: booking.checkOutDate,
++        expiresAt: holdUntil,
++      }));
++      if (!held) {
++        booking.paymentStatus = "expired";
++        await booking.save();
++        return res.status(409).json({
++          success: false,
++          code: "DATES_TAKEN",
++          message: "Sorry, these dates were booked by someone else while your booking was unpaid. Please choose other dates.",
++        });
++      }
++      booking.holdExpiresAt = holdUntil;
+     }
+ 
+-    const customerPhone = await getCustomerPhone(req);
++    const roomData = await Room.findById(booking.room).populate("hotel");
++    if (!roomData || !roomData.hotel) {
++      return res.status(404).json({ success: false, message: "Room or hotel not found" });
++    }
+ 
+-    if (!customerPhone) {
++    const phone = cleanPhone(req.body.phone) || cleanPhone(booking.phone) || (await getClerkPhone(req));
++    if (!phone) {
+       return res.status(400).json({
+         success: false,
+-        message: "Please add a valid 10-digit mobile number to your profile",
++        code: "PHONE_REQUIRED",
++        message: "Please enter a valid 10-digit mobile number to pay",
+       });
+     }
++    booking.phone = phone;
+ 
+     const orderAmount = Number(booking.totalPrice);
+-
+     if (!Number.isFinite(orderAmount) || orderAmount <= 0) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Invalid booking amount",
+-      });
++      return res.status(400).json({ success: false, message: "Invalid booking amount" });
+     }
+ 
+     const orderId = `ORDER_${booking._id}_${Date.now()}`;
+-    const customerId = bookingUserId.substring(0, 50);
++    // Cashfree needs at least 15 minutes; the order lives as long as the hold (max hold + a little).
++    const expiry = new Date(Math.max(booking.holdExpiresAt.getTime(), now.getTime() + 16 * 60000));
+ 
+-    const orderRequest = {
++    const orderResponse = await cashfreeApiCall("/orders", "POST", {
+       order_id: orderId,
+       order_amount: orderAmount,
+       order_currency: "INR",
+       order_note: `Booking for ${roomData.hotel.name} - ${roomData.roomType}`.substring(0, 200),
++      order_expiry_time: expiry.toISOString(),
+       customer_details: {
+-        customer_id: customerId,
++        customer_id: ownerOf(booking).replace(/[^A-Za-z0-9_-]/g, "_").substring(0, 50),
+         customer_name: (req.user.username || "Guest").substring(0, 50),
+         customer_email: req.user.email || "guest@example.com",
+-        customer_phone: customerPhone,
++        customer_phone: phone,
+       },
+       order_meta: {
+         return_url: `${frontendUrl}/payment/callback?bookingId=${booking._id}&order_id={order_id}`,
+         notify_url: `${backendUrl}/api/payments/webhook`,
+       },
+-    };
+-
+-    const orderResponse = await cashfreeApiCall(
+-      "/orders",
+-      "POST",
+-      orderRequest
+-    );
+-
+-    const paymentSessionId = orderResponse.payment_session_id;
++      order_tags: { booking_id: String(booking._id), hotel_id: String(roomData.hotel._id) },
++    });
+ 
+-    if (!paymentSessionId) {
+-      return res.status(500).json({
+-        success: false,
+-        message: "Cashfree did not return a payment session ID",
+-      });
++    if (!orderResponse?.payment_session_id) {
++      return res.status(502).json({ success: false, message: "Cashfree did not return a payment session ID" });
+     }
+ 
++    // Keep every order: if the guest pays in an older checkout tab, we still find the booking.
++    booking.paymentOrders.push(orderId);
+     booking.paymentId = orderId;
+-    booking.paymentStatus = "pending";
++    booking.paymentMethod = "Online";
++    if (!booking.isPaid) booking.paymentStatus = "pending";
+     await booking.save();
+ 
+     return res.status(200).json({
+       success: true,
+-      paymentSessionId,
++      paymentSessionId: orderResponse.payment_session_id,
+       orderId,
+       cfOrderId: orderResponse.cf_order_id,
+       orderAmount,
+       orderStatus: orderResponse.order_status,
++      holdExpiresAt: booking.holdExpiresAt,
+       message: "Payment order created successfully",
+     });
+   } catch (error) {
+     console.error("Create Cashfree Order Error:", error);
+-
+-    return res.status(500).json({
+-      success: false,
+-      message: error.message || "Failed to create payment order",
+-    });
++    return res.status(500).json({ success: false, message: error.message || "Failed to create payment order" });
+   }
+ };
+ 
+-// VERIFY PAYMENT
+-// GET /api/payments/verify/:orderId
+-export const verifyPayment = async (req, res) => {
++// Refund a payment we can't use (paid twice, paid after cancelling, or dates already sold).
++const refundExtra = async (booking, orderId, amount, reason) => {
++  if (booking.extraRefunds.some((r) => r.orderId === orderId)) return;
++  const refundId = `AUTO_${orderId}`.substring(0, 40);
++  const entry = { orderId, refundId, amount, status: "requested", reason, at: new Date() };
+   try {
+-    const { orderId } = req.params;
+-
+-    if (!orderId) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Order ID is required",
+-      });
+-    }
++    const r = await createCashfreeRefund(orderId, amount, refundId, `AtStay auto refund: ${reason}`);
++    entry.cfRefundId = r?.cf_refund_id ? String(r.cf_refund_id) : undefined;
++    entry.status = String(r?.refund_status || "pending").toLowerCase();
++  } catch (error) {
++    entry.status = "failed";
++    entry.error = error.message;
++  }
++  booking.extraRefunds.push(entry);
++};
+ 
+-    if (!req.user?._id) {
+-      return res.status(401).json({
+-        success: false,
+-        message: "Authentication required",
+-      });
+-    }
++// Record a successful payment. Safe to call more than once for the same order
++// (Cashfree's webhook and the guest's return page both call it).
++export const settlePayment = async (booking, { orderId, amount, cfPaymentId, paymentGroup }) => {
++  if (booking.paidOrderId === orderId) return { outcome: "already_recorded" };
+ 
+-    const booking = await Booking.findOne({
+-      paymentId: orderId,
+-    }).populate("user room hotel");
++  const paid = Number(amount);
++  if (Number.isFinite(paid) && Math.abs(paid - Number(booking.totalPrice)) > 0.01) {
++    console.error(`Amount mismatch on ${orderId}: paid ${paid}, booking ${booking.totalPrice}`);
++    await refundExtra(booking, orderId, paid, "amount did not match booking");
++    await booking.save();
++    return { outcome: "refunded", reason: "amount_mismatch" };
++  }
+ 
+-    if (!booking) {
+-      return res.status(404).json({
+-        success: false,
+-        message: "Booking not found",
+-      });
+-    }
++  if (booking.isPaid) {
++    await refundExtra(booking, orderId, paid || booking.totalPrice, "booking was already paid");
++    await booking.save();
++    return { outcome: "refunded", reason: "duplicate" };
++  }
++  if (booking.status === "cancelled") {
++    await refundExtra(booking, orderId, paid || booking.totalPrice, "booking was cancelled before payment");
++    await booking.save();
++    return { outcome: "refunded", reason: "cancelled" };
++  }
+ 
+-    const bookingUserId =
+-      booking.user?._id?.toString() ||
+-      booking.user?.toString() ||
+-      String(booking.user);
++  // Make the nights permanent. Fails only if the hold lapsed and someone else took the dates.
++  const sold = await claimNights({
++    room: booking.room,
++    booking: booking._id,
++    checkIn: booking.checkInDate,
++    checkOut: booking.checkOutDate,
++    expiresAt: null,
++  });
++  if (!sold) {
++    booking.status = "cancelled";
++    booking.cancelledAt = new Date();
++    booking.paymentStatus = "refunded";
++    await refundExtra(booking, orderId, paid || booking.totalPrice, "dates were booked by someone else");
++    await booking.save();
++    return { outcome: "refunded", reason: "dates_taken" };
++  }
+ 
+-    if (bookingUserId !== String(req.user._id)) {
+-      return res.status(403).json({
+-        success: false,
+-        message: "Unauthorized booking access",
+-      });
+-    }
++  // Atomic: only one order can flip the booking to paid, even if two payments land together.
++  const updated = await Booking.findOneAndUpdate(
++    { _id: booking._id, isPaid: false, status: { $ne: "cancelled" } },
++    {
++      $set: {
++        isPaid: true,
++        status: "confirmed",
++        paymentStatus: "success",
++        paymentMethod: "Online",
++        paymentId: orderId,
++        paidOrderId: orderId,
++        paidAt: new Date(),
++        cfPaymentId: cfPaymentId ? String(cfPaymentId) : null,
++        paymentGroup: paymentGroup || null,
++        commissionPct: commissionPct(),
++        holdExpiresAt: null,
++      },
++    },
++    { new: true }
++  );
++  if (!updated) {
++    const fresh = await Booking.findById(booking._id);
++    if (fresh.paidOrderId === orderId) { booking.set(fresh.toObject()); return { outcome: "already_recorded" }; }
++    if (!fresh.isPaid) await releaseNights(fresh._id); // cancelled while we were confirming
++    await refundExtra(fresh, orderId, paid || fresh.totalPrice, fresh.isPaid ? "booking was already paid" : "booking was cancelled before payment");
++    await fresh.save();
++    booking.set(fresh.toObject());
++    return { outcome: "refunded", reason: fresh.isPaid ? "duplicate" : "cancelled" };
++  }
++  booking.set(updated.toObject());
++  return { outcome: "confirmed" };
++};
+ 
+-    const orderResponse = await cashfreeApiCall(
+-      `/orders/${encodeURIComponent(orderId)}`,
+-      "GET"
+-    );
++const UNPAID_STATUS = { FAILED: "failed", USER_DROPPED: "user_dropped", EXPIRED: "expired", TERMINATED: "failed" };
+ 
+-    let paymentStatus = "PENDING";
++// VERIFY PAYMENT (guest returns from Cashfree checkout)
++// GET /api/payments/verify/:orderId
++export const verifyPayment = async (req, res) => {
++  try {
++    const { orderId } = req.params;
++    if (!orderId) return res.status(400).json({ success: false, message: "Order ID is required" });
++    if (!req.user?._id) return res.status(401).json({ success: false, message: "Authentication required" });
+ 
+-    if (orderResponse.order_status === "PAID") {
+-      paymentStatus = "SUCCESS";
+-    } else if (orderResponse.order_status === "EXPIRED") {
+-      paymentStatus = "EXPIRED";
+-    } else if (orderResponse.order_status === "TERMINATED") {
+-      paymentStatus = "FAILED";
++    const booking = await findBookingByOrder(orderId);
++    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
++    if (ownerOf(booking) !== String(req.user._id)) {
++      return res.status(403).json({ success: false, message: "Unauthorized booking access" });
+     }
+ 
+-    if (paymentStatus === "SUCCESS") {
+-      booking.isPaid = true;
+-      booking.paymentStatus = "success";
+-      booking.status = "confirmed";
+-      await booking.save();
+-    } else if (paymentStatus === "FAILED" || paymentStatus === "EXPIRED") {
+-      booking.paymentStatus = paymentStatus.toLowerCase();
++    const order = await cashfreeApiCall(`/orders/${encodeURIComponent(orderId)}`, "GET");
++    let result = null;
++
++    if (order.order_status === "PAID") {
++      let payment = null;
++      try {
++        const payments = await cashfreeApiCall(`/orders/${encodeURIComponent(orderId)}/payments`, "GET");
++        payment = (Array.isArray(payments) ? payments : []).find((p) => p.payment_status === "SUCCESS") || null;
++      } catch (error) {
++        console.error("Could not load payment details:", error.message);
++      }
++      result = await settlePayment(booking, {
++        orderId,
++        amount: payment?.payment_amount ?? order.order_amount,
++        cfPaymentId: payment?.cf_payment_id,
++        paymentGroup: payment?.payment_group,
++      });
++    } else if (UNPAID_STATUS[order.order_status] && !booking.isPaid && booking.paymentId === orderId) {
++      booking.paymentStatus = UNPAID_STATUS[order.order_status];
+       await booking.save();
+     }
+ 
++    await booking.populate("room hotel");
+     return res.status(200).json({
+       success: true,
+-      paymentStatus: paymentStatus.toLowerCase(),
+-      isPaid: booking.isPaid,
++      orderStatus: order.order_status,
++      paymentStatus: booking.paymentStatus,
++      isPaid: booking.isPaid && booking.paidOrderId === orderId,
++      outcome: result?.outcome || null,
++      reason: result?.reason || null,
+       booking,
+     });
+   } catch (error) {
+     console.error("Verify Payment Error:", error);
+-
+-    return res.status(500).json({
+-      success: false,
+-      message: error.message || "Failed to verify payment",
+-    });
++    return res.status(500).json({ success: false, message: error.message || "Failed to verify payment" });
+   }
+ };
+ 
+-// CASHFREE WEBHOOK SIGNATURE VERIFICATION
+-const verifyWebhookSignature = (req) => {
++// CASHFREE WEBHOOK SIGNATURE: base64(HMAC-SHA256(timestamp + raw body, secret key))
++export const verifyWebhookSignature = (req) => {
+   const signature = req.headers["x-webhook-signature"];
+   const timestamp = req.headers["x-webhook-timestamp"];
+   const secret = process.env.CASHFREE_SECRET_KEY;
++  if (!signature || !timestamp || !secret || !req.rawBody) return false;
+ 
+-  if (!signature || !timestamp || !secret || !req.rawBody) {
+-    return false;
+-  }
+-
+-  const signedPayload = timestamp + req.rawBody.toString("utf8");
+-
+-  const expectedSignature = crypto
++  const expected = crypto
+     .createHmac("sha256", secret)
+-    .update(signedPayload)
++    .update(timestamp + req.rawBody.toString("utf8"))
+     .digest("base64");
++  const a = Buffer.from(String(signature));
++  const b = Buffer.from(expected);
++  return a.length === b.length && crypto.timingSafeEqual(a, b);
++};
+ 
+-  const received = Buffer.from(signature);
+-  const expected = Buffer.from(expectedSignature);
+-
+-  return (
+-    received.length === expected.length &&
+-    crypto.timingSafeEqual(received, expected)
+-  );
++const recordRefundEvent = async (refund) => {
++  const refundId = refund?.refund_id;
++  if (!refundId) return false;
++  const status = String(refund.refund_status || "").toLowerCase();
++  const booking = await Booking.findOne({ $or: [{ "refund.refundId": refundId }, { "extraRefunds.refundId": refundId }] });
++  if (!booking) return false;
++  if (booking.refund?.refundId === refundId) {
++    booking.refund.status = status;
++    if (refund.cf_refund_id) booking.refund.cfRefundId = String(refund.cf_refund_id);
++  } else {
++    const entry = booking.extraRefunds.find((r) => r.refundId === refundId);
++    entry.status = status;
++    if (refund.cf_refund_id) entry.cfRefundId = String(refund.cf_refund_id);
++  }
++  await booking.save();
++  return true;
+ };
+ 
+ // CASHFREE WEBHOOK
+@@ -341,61 +356,53 @@ const verifyWebhookSignature = (req) => {
+ export const cashfreeWebhook = async (req, res) => {
+   try {
+     if (!verifyWebhookSignature(req)) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Invalid Cashfree webhook signature",
+-      });
++      return res.status(400).json({ success: false, message: "Invalid Cashfree webhook signature" });
+     }
++    const { data, type } = req.body || {};
+ 
+-    const { data, type } = req.body;
++    if (data?.refund) {
++      const found = await recordRefundEvent(data.refund);
++      return res.status(200).json({ success: true, message: found ? "Refund updated" : "Refund not found; acknowledged", event: type });
++    }
+ 
+     const orderId = data?.order?.order_id;
+-    const paymentStatus = data?.payment?.payment_status;
+-
++    const payment = data?.payment || {};
+     if (!orderId) {
+-      return res.status(400).json({
+-        success: false,
+-        message: "Order ID missing in webhook",
+-      });
++      return res.status(200).json({ success: true, message: "No order in webhook; acknowledged", event: type });
+     }
+ 
+-    const booking = await Booking.findOne({
+-      paymentId: orderId,
+-    });
+-
++    const booking = await findBookingByOrder(orderId);
+     if (!booking) {
+-      return res.status(200).json({
+-        success: true,
+-        message: "Booking not found; webhook acknowledged",
+-      });
++      return res.status(200).json({ success: true, message: "Booking not found; webhook acknowledged" });
+     }
+ 
+-    if (paymentStatus === "SUCCESS") {
+-      booking.isPaid = true;
+-      booking.paymentStatus = "success";
+-      booking.status = "confirmed";
++    let outcome = null;
++    if (payment.payment_status === "SUCCESS") {
++      ({ outcome } = await settlePayment(booking, {
++        orderId,
++        amount: payment.payment_amount ?? data.order.order_amount,
++        cfPaymentId: payment.cf_payment_id,
++        paymentGroup: payment.payment_group,
++      }));
++    } else if (UNPAID_STATUS[payment.payment_status] && !booking.isPaid && booking.paymentId === orderId) {
++      booking.paymentStatus = UNPAID_STATUS[payment.payment_status];
+       await booking.save();
+-    } else if (
+-      paymentStatus === "FAILED" ||
+-      paymentStatus === "USER_DROPPED"
+-    ) {
+-      if (!booking.isPaid) {
+-        booking.paymentStatus = paymentStatus.toLowerCase();
+-        await booking.save();
+-      }
+     }
+ 
+-    return res.status(200).json({
+-      success: true,
+-      message: "Webhook processed",
+-      event: type,
+-    });
++    return res.status(200).json({ success: true, message: "Webhook processed", event: type, outcome });
+   } catch (error) {
+     console.error("Cashfree Webhook Error:", error);
+-
+-    return res.status(500).json({
+-      success: false,
+-      message: "Webhook processing failed",
+-    });
++    // 500 makes Cashfree retry later.
++    return res.status(500).json({ success: false, message: "Webhook processing failed" });
+   }
+ };
++
++// Tells the app whether online payment is switched on (no secrets returned).
++// GET /api/payments/config
++export const paymentConfig = (req, res) =>
++  res.json({
++    success: true,
++    enabled: Boolean(process.env.CASHFREE_APP_ID && process.env.CASHFREE_SECRET_KEY),
++    environment: process.env.CASHFREE_ENVIRONMENT?.trim().toLowerCase() === "production" ? "production" : "sandbox",
++    holdMinutes: holdMinutes(),
++  });
+diff --git a/server/models/Booking.js b/server/models/Booking.js
+index 5521746..303bc56 100644
+--- a/server/models/Booking.js
++++ b/server/models/Booking.js
+@@ -74,13 +74,47 @@ const bookingSchema = new mongoose.Schema({
+         default:null
+     },
+ 
+-    paymentStatus: 
++    paymentStatus:
+     {
+         type:String,
+-        enum: ["pending", "success", "failed"],
++        enum: ["pending", "success", "failed", "expired", "user_dropped", "refunded", "partially_refunded"],
+         default: "pending"
+     },
+-    
++
++    // Guest's mobile number for Cashfree checkout (falls back to the Clerk profile).
++    phone: { type: String, default: "" },
++
++    // An unpaid booking blocks the room only until this time.
++    holdExpiresAt: { type: Date, default: null },
++
++    // Every Cashfree order created for this booking (the guest may open checkout more than once).
++    paymentOrders: { type: [String], default: [] },
++
++    // Filled in when a payment succeeds.
++    paidOrderId: { type: String, default: null },
++    paidAt: { type: Date, default: null },
++    cfPaymentId: { type: String, default: null },
++    paymentGroup: { type: String, default: null },
++    commissionPct: { type: Number, default: null }, // AtStay commission rate at the time of payment
++
++    cancelledAt: { type: Date, default: null },
++
++    // Refund from a guest cancellation.
++    refund: {
++        refundId: String,
++        cfRefundId: String,
++        amount: Number,
++        status: String, // requested, pending, success, failed, cancelled, onhold
++        error: String,
++        at: Date,
++    },
++
++    // Automatic refunds of payments that couldn't be used (paid twice, or paid after the dates were taken).
++    extraRefunds: {
++        type: [{ orderId: String, refundId: String, cfRefundId: String, amount: Number, status: String, reason: String, error: String, at: Date }],
++        default: [],
++    },
++
+ 
+ 
+ },{timestamps: true});
+@@ -92,6 +126,8 @@ bookingSchema.index({ hotel: 1 });
+ bookingSchema.index({ checkInDate: 1, checkOutDate: 1 }); // For availability queries
+ bookingSchema.index({ status: 1 });
+ bookingSchema.index({ createdAt: -1 });
++bookingSchema.index({ paymentOrders: 1 });
++bookingSchema.index({ "refund.refundId": 1 });
+ 
+ const Booking = mongoose.model("Booking", bookingSchema);
+ 
+diff --git a/server/models/RoomNight.js b/server/models/RoomNight.js
+new file mode 100644
+index 0000000..31a0dac
+--- /dev/null
++++ b/server/models/RoomNight.js
+@@ -0,0 +1,17 @@
++import mongoose from "mongoose";
++
++// One document per room per night that is held or sold. The unique index makes it impossible
++// for two bookings to hold the same room on the same night, even when requests arrive together.
++const roomNightSchema = new mongoose.Schema({
++  room: { type: String, required: true },
++  night: { type: String, required: true }, // YYYY-MM-DD
++  booking: { type: String, required: true },
++  expiresAt: { type: Date, default: null }, // null once the booking is paid
++}, { timestamps: true });
++
++roomNightSchema.index({ room: 1, night: 1 }, { unique: true });
++roomNightSchema.index({ booking: 1 });
++
++const RoomNight = mongoose.model("RoomNight", roomNightSchema);
++
++export default RoomNight;
+diff --git a/server/routes/bookingRoutes.js b/server/routes/bookingRoutes.js
+index 2f73d93..b825f0c 100644
+--- a/server/routes/bookingRoutes.js
++++ b/server/routes/bookingRoutes.js
+@@ -3,7 +3,8 @@ import {
+     checkAvailabilityAPI, 
+     createBooking, 
+     getHotelBookings, 
+-    getUserBookings
++    getUserBookings,
++    cancelBooking
+ } from "../controllers/bookingController.js"
+ import { protect } from "../middleware/authMiddleware.js"
+ 
+@@ -17,4 +18,6 @@ bookingRouter.get("/user", protect, getUserBookings);
+ 
+ bookingRouter.get("/hotel", protect, getHotelBookings);
+ 
++bookingRouter.post("/:id/cancel", protect, cancelBooking);
++
+ export default bookingRouter;
+\ No newline at end of file
+diff --git a/server/routes/paymentRoutes.js b/server/routes/paymentRoutes.js
+index a4e7a6a..5cf682b 100644
+--- a/server/routes/paymentRoutes.js
++++ b/server/routes/paymentRoutes.js
+@@ -1,9 +1,12 @@
+ import express from "express";
+ import { protect } from "../middleware/authMiddleware.js";
+-import { createCashfreeOrder, verifyPayment, cashfreeWebhook } from "../controllers/paymentController.js";
++import { createCashfreeOrder, verifyPayment, cashfreeWebhook, paymentConfig } from "../controllers/paymentController.js";
+ 
+ const paymentRouter = express.Router();
+ 
++// Is online payment switched on? (public)
++paymentRouter.get("/config", paymentConfig);
++
+ // Create payment order (protected route)
+ paymentRouter.post("/create-order", protect, createCashfreeOrder);
+ 
+diff --git a/server/server.js b/server/server.js
+index 894d2c5..fb9b007 100644
+--- a/server/server.js
++++ b/server/server.js
+@@ -27,6 +27,8 @@ const app = express();
+ 
+ // Rate limiting
+ const limiter = rateLimit({
++  // Cashfree and Clerk call these from their own servers; never rate-limit them.
++  skip: (req) => req.originalUrl.startsWith("/api/payments/webhook") || req.originalUrl.startsWith("/api/clerk"),
+   windowMs: 15 * 60 * 1000, // 15 minutes
+   max: 100, // limit each IP to 100 requests per windowMs
+   message: { success: false, message: 'Too many requests, please try again later.' },
+@@ -64,13 +66,18 @@ app.use(cors({
+ }));
+ 
+ 
+-// Middleware to parse JSON
+-app.use(express.json({ limit: '10mb' }));
+-app.use(clerkMiddleware());
+-
+-// Use express.raw() only for Clerk webhook route to handle raw buffer
++// Clerk webhook needs the raw body for its signature check, so it goes before express.json().
+ app.use("/api/clerk", express.raw({ type: 'application/json' }), clerkWebhooks);
+ 
++// Parse JSON, keeping the exact bytes for the Cashfree webhook signature check.
++app.use(express.json({
++  limit: '10mb',
++  verify: (req, res, buf) => {
++    if (req.originalUrl.startsWith("/api/payments/webhook")) req.rawBody = Buffer.from(buf);
++  },
++}));
++app.use(clerkMiddleware());
++
+ // Health check endpoint
+ app.get("/health", (req, res) => {
+   res.status(200).json({ 
+diff --git a/server/utils/roomNights.js b/server/utils/roomNights.js
+new file mode 100644
+index 0000000..15074e2
+--- /dev/null
++++ b/server/utils/roomNights.js
+@@ -0,0 +1,40 @@
++import RoomNight from "../models/RoomNight.js";
++
++const DAY = 86400000;
++const utcDay = (d) => { const x = new Date(d); return Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()); };
++
++// Nights of a stay: check-in night up to, not including, the check-out day.
++export const nightsOf = (checkIn, checkOut) => {
++  const out = [];
++  for (let t = utcDay(checkIn); t < utcDay(checkOut); t += DAY) out.push(new Date(t).toISOString().slice(0, 10));
++  return out;
++};
++
++// Hold or sell every night of a stay for one booking. expiresAt null means sold (permanent).
++// A night can be taken if it is free, already this booking's, or held by an expired hold.
++// Returns false (and puts back anything it changed) if another booking holds any night.
++export const claimNights = async ({ room, booking, checkIn, checkOut, expiresAt }) => {
++  const bookingId = String(booking);
++  const now = new Date();
++  const changed = [];
++  for (const night of nightsOf(checkIn, checkOut)) {
++    try {
++      const prev = await RoomNight.findOneAndUpdate(
++        { room: String(room), night, $or: [{ booking: bookingId }, { expiresAt: { $ne: null, $lte: now } }] },
++        { $set: { booking: bookingId, expiresAt } },
++        { upsert: true, new: false }
++      );
++      changed.push({ night, prev });
++    } catch (error) {
++      if (error?.code !== 11000) throw error;
++      for (const c of changed) {
++        if (c.prev) await RoomNight.updateOne({ room: String(room), night: c.night }, { $set: { booking: c.prev.booking, expiresAt: c.prev.expiresAt } });
++        else await RoomNight.deleteOne({ room: String(room), night: c.night, booking: bookingId });
++      }
++      return false;
++    }
++  }
++  return true;
++};
++
++export const releaseNights = (booking) => RoomNight.deleteMany({ booking: String(booking) });
