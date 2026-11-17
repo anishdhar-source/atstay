@@ -5,6 +5,8 @@ import { getAuth, clerkClient } from "@clerk/express";
 import { cashfreeApiCall, createCashfreeRefund, holdMinutes, commissionPct } from "../configs/cashfree.js";
 import { checkAvailability } from "./bookingController.js";
 import { claimNights, releaseNights } from "../utils/roomNights.js";
+import { createExperienceOrder, findExperienceBookingByOrder, settleExperiencePayment } from "./experienceController.js";
+import ExperienceBooking from "../models/ExperienceBooking.js";
 
 const PHONE_RE = /^[6-9]\d{9}$/;
 
@@ -39,8 +41,8 @@ const cleanUrl = (value, fallback) => (value || fallback).trim().replace(/\/+$/,
 // POST /api/payments/create-order  { bookingId, phone? }
 export const createCashfreeOrder = async (req, res) => {
   try {
-    const { bookingId } = req.body || {};
-    if (!bookingId) {
+    const { bookingId, experienceBookingId } = req.body || {};
+    if (!bookingId && !experienceBookingId) {
       return res.status(400).json({ success: false, message: "Booking ID is required" });
     }
     if (!process.env.CASHFREE_APP_ID || !process.env.CASHFREE_SECRET_KEY) {
@@ -59,6 +61,8 @@ export const createCashfreeOrder = async (req, res) => {
     if (!req.user?._id) {
       return res.status(401).json({ success: false, message: "Authentication required" });
     }
+
+    if (experienceBookingId) return createExperienceOrder(req, res, { frontendUrl, backendUrl, clerkPhone: () => getClerkPhone(req) });
 
     const booking = await Booking.findById(bookingId);
     if (!booking) {
@@ -274,7 +278,20 @@ export const verifyPayment = async (req, res) => {
     if (!req.user?._id) return res.status(401).json({ success: false, message: "Authentication required" });
 
     const booking = await findBookingByOrder(orderId);
-    if (!booking) return res.status(404).json({ success: false, message: "Booking not found" });
+    if (!booking) {
+      // Not a room booking: it may be an experience booking.
+      const eb = await findExperienceBookingByOrder(orderId);
+      if (!eb) return res.status(404).json({ success: false, message: "Booking not found" });
+      if (String(eb.user) !== String(req.user._id)) return res.status(403).json({ success: false, message: "Unauthorized booking access" });
+      const order = await cashfreeApiCall(`/orders/${encodeURIComponent(orderId)}`, "GET");
+      let result = null;
+      if (order.order_status === "PAID") {
+        let payment = null;
+        try { const ps = await cashfreeApiCall(`/orders/${encodeURIComponent(orderId)}/payments`, "GET"); payment = (Array.isArray(ps) ? ps : []).find((x) => x.payment_status === "SUCCESS") || null; } catch { /* details are optional */ }
+        result = await settleExperiencePayment(eb, { orderId, amount: payment?.payment_amount ?? order.order_amount, cfPaymentId: payment?.cf_payment_id });
+      } else if (UNPAID_STATUS[order.order_status] && !eb.isPaid && eb.paymentId === orderId) { eb.paymentStatus = UNPAID_STATUS[order.order_status]; await eb.save(); }
+      return res.status(200).json({ success: true, kind: "experience", orderStatus: order.order_status, paymentStatus: eb.paymentStatus, isPaid: eb.isPaid && eb.paidOrderId === orderId, outcome: result?.outcome || null, reason: result?.reason || null, booking: eb });
+    }
     if (ownerOf(booking) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: "Unauthorized booking access" });
     }
@@ -337,7 +354,8 @@ const recordRefundEvent = async (refund) => {
   const refundId = refund?.refund_id;
   if (!refundId) return false;
   const status = String(refund.refund_status || "").toLowerCase();
-  const booking = await Booking.findOne({ $or: [{ "refund.refundId": refundId }, { "extraRefunds.refundId": refundId }] });
+  const q = { $or: [{ "refund.refundId": refundId }, { "extraRefunds.refundId": refundId }] };
+  const booking = (await Booking.findOne(q)) || (await ExperienceBooking.findOne(q));
   if (!booking) return false;
   if (booking.refund?.refundId === refundId) {
     booking.refund.status = status;
@@ -373,7 +391,12 @@ export const cashfreeWebhook = async (req, res) => {
 
     const booking = await findBookingByOrder(orderId);
     if (!booking) {
-      return res.status(200).json({ success: true, message: "Booking not found; webhook acknowledged" });
+      const eb = await findExperienceBookingByOrder(orderId);
+      if (!eb) return res.status(200).json({ success: true, message: "Booking not found; webhook acknowledged" });
+      let outcome = null;
+      if (payment.payment_status === "SUCCESS") ({ outcome } = await settleExperiencePayment(eb, { orderId, amount: payment.payment_amount ?? data.order.order_amount, cfPaymentId: payment.cf_payment_id }));
+      else if (UNPAID_STATUS[payment.payment_status] && !eb.isPaid && eb.paymentId === orderId) { eb.paymentStatus = UNPAID_STATUS[payment.payment_status]; await eb.save(); }
+      return res.status(200).json({ success: true, message: "Webhook processed", event: type, outcome });
     }
 
     let outcome = null;

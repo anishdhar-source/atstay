@@ -28,7 +28,7 @@ const PaymentCallback = () => {
         if (!data.success) {
           toast.error('Payment verification failed');
         } else if (data.isPaid) {
-          toast.success('Payment successful! Booking confirmed.');
+          toast.success(data.kind === 'experience' ? 'Payment successful! Your experience is confirmed.' : 'Payment successful! Booking confirmed.');
         } else if (data.outcome === 'refunded') {
           const why = data.reason === 'dates_taken'
             ? 'these dates were booked by someone else before your payment arrived'

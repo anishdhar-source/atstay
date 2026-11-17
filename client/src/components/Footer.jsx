@@ -19,7 +19,7 @@ const Footer = () => {
             <p className='font-playfair text-lg text-gray-800'>COMPANY</p>
             <ul className='mt-3 flex flex-col gap-2 text-sm'>
               <li><Link to="/about">About</Link></li>
-              <li><Link to="/experience">Experience</Link></li>
+              <li><Link to="/experiences">Experiences</Link></li>
               <li><a href="/careers">Careers</a></li>
               <li><a href="/press">Press</a></li>
               <li><a href="/blog">Blog</a></li>

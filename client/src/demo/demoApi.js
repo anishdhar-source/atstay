@@ -13,6 +13,12 @@ import Shimla_1 from "../assets/Shimla_Hills/Shimla_Hills_1.jpg";
 import Shimla_2 from "../assets/Shimla_Hills/Shimla Hills_2.jpg";
 import Shimla_3 from "../assets/Shimla_Hills/Shimla_Hills_3.jpg";
 import Shimla_4 from "../assets/Shimla_Hills/Shimla_Hills_4.jpg";
+import ExRafting from "../assets/experiences/rafting.jpg";
+import ExAarti from "../assets/experiences/aarti.jpg";
+import ExFort from "../assets/experiences/fort.jpg";
+import ExTrain from "../assets/experiences/toytrain.jpg";
+import ExCamel from "../assets/experiences/camel.jpg";
+import ExThali from "../assets/experiences/thali.jpg";
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
@@ -21,7 +27,7 @@ export const DEMO_PEOPLE = {
   host: { id: "demo_host", username: "Rajesh Negi", email: "rajesh@demo.atstay" },
 };
 export const PERSONA_KEY = "atstay_demo_user";
-const DB_KEY = "atstay_demo_db_v3"; // v3: homestay descriptions
+const DB_KEY = "atstay_demo_db_v4"; // v4: experiences
 const HOLD_MIN = 30, FULL_REFUND_DAYS = 7, LATE_REFUND_PCT = 50;
 
 const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
@@ -52,7 +58,24 @@ function seed() {
     return { _id, user, username, room, hotel: rm.hotel, checkInDate: day(inDays), checkOutDate: day(inDays + n), guests, totalPrice: rm.pricePerNight * n,
       status: paid ? "confirmed" : "pending", isPaid: paid, paymentStatus: paid ? "success" : "pending", paymentMethod: "Online", holdExpiresAt: null, createdAt: day(-3) };
   };
+  const credit = (author, license, page) => ({ author, license, page });
+  const ex = (_id, hotel, owner, title, category, durationHours, pricePerPerson, maxGuests, times, includes, meetingPoint, providedBy, image, photoCredit, description) =>
+    ({ _id, hotel, owner, title, category, durationHours, pricePerPerson, maxGuests, times, includes, meetingPoint, providedBy, images: [image], photoCredit, description, isActive: true, createdAt: "2026-10-05T00:00:00.000Z" });
+  const experiences = [
+    ex("demo_x1", "h_mowgli", "demo_host", "White-water rafting from Shivpuri", "Adventure", 3, 1200, 10, ["08:00", "13:00"], ["Certified river guide", "Life jacket and helmet", "Jeep from Mowgli Town and back"], "Mowgli Town gate", "Partner rafting team", ExRafting, credit("EzhilanG", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rafting_in_rishikesh.jpg"), "16 km of grade II–III rapids on the Ganga, from Shivpuri back towards Rishikesh. No experience needed; you must be 14 or older and able to swim a little. Runs September to June."),
+    ex("demo_x2", "h_mowgli", "demo_host", "Evening Ganga aarti walk", "Culture", 2.5, 500, 12, ["17:00"], ["Walk with the Negi family", "Masala chai on the way back"], "Mowgli Town gate", "Your host", ExAarti, credit("NITINRAJ0202", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:GANGA_AARTI,_Rishikesh,INDIA,2024.jpg"), "Walk down through Laxman Jhula to the riverside for the evening aarti, with time to light a diya, then chai on the way back."),
+    ex("demo_x3", "h_bhimkothi", "demo_owner_2", "Sunset camel safari at Sam dunes", "Adventure", 4, 1800, 8, ["15:30"], ["Jeep to Sam and back", "Camel ride into the dunes", "Chai at sunset"], "Bhimkothi reception", "Partner desert camp", ExCamel, credit("Dinesh Valke", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Camels_at_Sam_sand_dunes,_Jaisalmer_(44753465845).jpg"), "A 40 km drive west to the Sam dunes, a camel ride out to watch the sunset, and back by 7:30 pm."),
+    ex("demo_x4", "h_bhimkothi", "demo_owner_2", "Jaisalmer Fort heritage walk", "Culture", 2, 700, 10, ["08:00", "16:00"], ["Local guide", "Entry to the Jain temples"], "Fort main gate (Akhey Pol)", "Your host", ExFort, credit("Clément Bardot", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jaisalmer_Fort,_India.jpg"), "Walk the lanes of a fort people still live in: the havelis, the Jain temples and the ramparts, with stories from a family that has lived here for generations."),
+    ex("demo_x5", "h_bhimkothi", "demo_owner_2", "Rooftop Rajasthani thali dinner", "Food", 1.5, 650, 12, ["19:30"], ["Dal baati churma, ker sangri and more", "View of the lit-up fort"], "Bhimkothi rooftop", "Your host", ExThali, credit("Manasi nafde", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rajasthani_Thali_at_Rajdhani.jpg"), "A home-cooked Rajasthani thali on the rooftop facing the fort. Vegetarian; tell your host about any allergies."),
+    ex("demo_x6", "h_shimla", "demo_owner_3", "Kalka–Shimla toy train ride", "Culture", 5, 1100, 6, ["10:30"], ["Train tickets", "Taxi back to Shimla"], "Shimla railway station", "Your host", ExTrain, credit("Rajani Gairshail", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Train_at_Summer_Hill_railway_station_on_the_Kalka%E2%80%93Shimla_Railway,1.jpg"), "Ride the UNESCO-listed mountain railway from Shimla through tunnels and pine forest to Barog, then a taxi back."),
+  ];
+  const xb = (_id, user, username, experience, inDays, time, guests, paid) => {
+    const e = experiences.find((x) => x._id === experience), d = new Date(); d.setDate(d.getDate() + inDays);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { _id, user, username, experience, hotel: e.hotel, date, time, guests, totalPrice: e.pricePerPerson * guests, status: paid ? "confirmed" : "pending", isPaid: paid, paymentStatus: paid ? "success" : "pending", holdExpiresAt: null, paymentOrders: [], createdAt: day(-2) };
+  };
   return {
+    experiences, experienceBookings: [xb("demo_xb1", "demo_g2", "Arjun Mehta", "demo_x1", 6, "08:00", 2, true)],
     hotels, rooms, users: { demo_host: { role: "hotelOwner" }, demo_guest: { role: "user" } }, searches: {},
     bookings: [
       b("demo_b1", "demo_g2", "Arjun Mehta", "demo_r5", 5, 3, 2, true),
@@ -175,6 +198,16 @@ async function handle(method, path, body) {
     return ok({ message: b.isPaid ? (refundAmount ? `Booking cancelled. ₹${refundAmount} will be refunded to your original payment method in 5–7 working days.` : "Booking cancelled. This booking isn't eligible for a refund.") : "Booking cancelled.", refundAmount });
   }
   // ---- payments (simulated Cashfree test checkout) ----
+  if (method === "post" && path === "/api/payments/create-order" && body.experienceBookingId) {
+    const b = (d.experienceBookings || []).find((x) => x._id === body.experienceBookingId);
+    if (!b || !u || b.user !== u.id) return fail("Booking not found");
+    if (b.isPaid) return fail("Booking is already paid");
+    if (b.status === "cancelled") return fail("This booking was cancelled. Please book again.");
+    const orderId = `EXP_${b._id}_${Date.now()}`; (b.paymentOrders ||= []).push(orderId); b.paymentId = orderId;
+    if (!b.holdExpiresAt || new Date(b.holdExpiresAt) <= Date.now()) b.holdExpiresAt = new Date(Date.now() + HOLD_MIN * 60000).toISOString();
+    save(d);
+    return ok({ paymentSessionId: "demo_session_" + orderId, orderId, orderAmount: b.totalPrice, demo: true });
+  }
   if (method === "post" && path === "/api/payments/create-order") {
     const b = d.bookings.find((x) => x._id === body.bookingId);
     if (!b || !u || b.user !== u.id) return fail("Booking not found");
@@ -188,6 +221,13 @@ async function handle(method, path, body) {
     (b.paymentOrders ||= []).push(orderId); b.paymentId = orderId; save(d);
     return ok({ paymentSessionId: "demo_session_" + orderId, orderId, orderAmount: b.totalPrice, holdExpiresAt: b.holdExpiresAt, demo: true });
   }
+  if (method === "get" && (m = path.match(/^\/api\/payments\/verify\/([^/]+)$/)) && m[1].startsWith("EXP_")) {
+    const b = (d.experienceBookings || []).find((x) => (x.paymentOrders || []).includes(m[1]));
+    if (!b || !u || b.user !== u.id) return fail("Booking not found");
+    if (!b.isPaid) Object.assign(b, { isPaid: true, status: "confirmed", paymentStatus: "success", paidOrderId: m[1], paidAt: new Date().toISOString(), commissionPct: 15, holdExpiresAt: null });
+    save(d);
+    return ok({ kind: "experience", orderStatus: "PAID", paymentStatus: b.paymentStatus, isPaid: b.paidOrderId === m[1], outcome: "confirmed" });
+  }
   if (method === "get" && (m = path.match(/^\/api\/payments\/verify\/([^/]+)$/))) {
     const b = d.bookings.find((x) => (x.paymentOrders || []).includes(m[1]));
     if (!b || !u || b.user !== u.id) return fail("Booking not found");
@@ -195,6 +235,57 @@ async function handle(method, path, body) {
     save(d);
     return ok({ orderStatus: "PAID", paymentStatus: b.paymentStatus, isPaid: b.paidOrderId === m[1], outcome: "confirmed", booking: withRefs(d, b) });
   }
+  // ---- experiences ----
+  d.experiences ||= []; d.experienceBookings ||= [];
+  const exOut = (e) => ({ ...e, hotel: d.hotels.find((h) => h._id === e.hotel) });
+  const xActive = (b) => b.status !== "cancelled" && (b.isPaid || (b.holdExpiresAt && new Date(b.holdExpiresAt) > Date.now()));
+  const taken = (id, date, time, except) => d.experienceBookings.filter((b) => b.experience === id && b.date === date && b.time === time && b._id !== except && xActive(b)).reduce((n, b) => n + b.guests, 0);
+  const startsAt = (b) => new Date(`${b.date}T${b.time}:00`);
+  const xbOut = (b) => { const e = d.experiences.find((x) => x._id === b.experience); return { ...b, experience: e ? exOut(e) : null, user: { _id: b.user, username: b.username } }; };
+  if (method === "get" && path === "/api/experiences") return ok({ experiences: d.experiences.filter((e) => e.isActive && (!body.hotel || e.hotel === body.hotel)).map(exOut) });
+  if (method === "get" && path === "/api/experiences/owner") { if (!u) return fail("Please sign in"); return ok({ experiences: d.experiences.filter((e) => e.owner === u.id).map(exOut) }); }
+  if (method === "post" && path === "/api/experiences/availability") { const e = d.experiences.find((x) => x._id === body.experienceId); if (!e) return fail("Experience not found"); return ok({ slots: e.times.map((time) => ({ time, left: Math.max(0, e.maxGuests - taken(e._id, body.date, time)) })) }); }
+  if (method === "post" && path === "/api/experiences/toggle") { const e = d.experiences.find((x) => x._id === body.experienceId && x.owner === u?.id); if (!e) return fail("Experience not found"); e.isActive = !e.isActive; save(d); return ok({ message: e.isActive ? "Experience is bookable again" : "Experience paused" }); }
+  if (method === "get" && path === "/api/experiences/bookings/user") { if (!u) return fail("Please sign in"); return ok({ bookings: d.experienceBookings.filter((b) => b.user === u.id).map(xbOut) }); }
+  if (method === "get" && path === "/api/experiences/bookings/host") { if (!u) return fail("Please sign in"); const mine = new Set(d.experiences.filter((e) => e.owner === u.id).map((e) => e._id)); return ok({ bookings: d.experienceBookings.filter((b) => mine.has(b.experience)).map(xbOut) }); }
+  if (method === "post" && path === "/api/experiences") {
+    if (!u) return fail("Please sign in");
+    const hotel = d.hotels.find((h) => h.owner === u.id); if (!hotel) return fail("Register your homestay before adding experiences");
+    const g = (k) => (body instanceof FormData ? body.get(k) : body[k]);
+    const list = (k) => { try { const a = JSON.parse(g(k) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+    const times = list("times").filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t));
+    const price = Number(g("pricePerPerson")), dur = Number(g("durationHours")), max = Number(g("maxGuests"));
+    const err = !g("title") || String(g("title")).trim().length < 3 ? "Give the experience a name" : !(price > 0) ? "Price per person must be more than 0" : !(dur >= 0.5) ? "Duration must be at least half an hour" : !(max >= 1) ? "Group size must be at least 1" : !times.length ? "Add at least one start time, like 09:00" : "";
+    if (err) return fail(err);
+    const files = body instanceof FormData ? body.getAll("images").filter((f) => f && f.size) : [];
+    const images = (await Promise.all(files.slice(0, 3).map(fileToDataUrl))).filter(Boolean);
+    d.experiences.unshift({ _id: uid("x_"), hotel: hotel._id, owner: u.id, title: String(g("title")).trim(), category: g("category") || "Nature", durationHours: dur, pricePerPerson: price, maxGuests: max, times, includes: list("includes"), meetingPoint: g("meetingPoint") || "", providedBy: g("providedBy") || "Your host", description: g("description") || "", images, isActive: true, createdAt: new Date().toISOString() });
+    if (!save(d)) return fail("Photos are too large for the demo. Try a smaller image.");
+    return ok({ message: "Experience added. Guests can book it now." });
+  }
+  if (method === "post" && path === "/api/experiences/book") {
+    if (!u) return fail("Please sign in");
+    const e = d.experiences.find((x) => x._id === body.experienceId); if (!e || !e.isActive) return fail("Experience not found");
+    const guestsN = Math.floor(Number(body.guests));
+    if (!body.date || !e.times.includes(body.time) || !(guestsN >= 1)) return fail("Pick a date, a start time and the number of guests");
+    if (new Date(`${body.date}T${body.time}:00`) <= new Date()) return fail("That time has already passed. Pick a later slot.");
+    const left = e.maxGuests - taken(e._id, body.date, body.time);
+    if (guestsN > left) return fail(left > 0 ? `Only ${left} spot${left === 1 ? "" : "s"} left at ${body.time}` : `${body.time} is full on this date`);
+    d.experienceBookings.unshift({ _id: uid("xb_"), user: u.id, username: u.username, experience: e._id, hotel: e.hotel, date: body.date, time: body.time, guests: guestsN, totalPrice: e.pricePerPerson * guestsN, status: "pending", isPaid: false, paymentStatus: "pending", holdExpiresAt: new Date(Date.now() + HOLD_MIN * 60000).toISOString(), paymentOrders: [], createdAt: new Date().toISOString() });
+    save(d);
+    return ok({ message: `Spots held for ${HOLD_MIN} minutes. Pay from My Bookings to confirm.` });
+  }
+  if (method === "post" && (m = path.match(/^\/api\/experiences\/bookings\/([^/]+)\/cancel$/))) {
+    const b = d.experienceBookings.find((x) => x._id === m[1]); if (!b || b.user !== u?.id) return fail("Booking not found");
+    if (b.status === "cancelled") return fail("This booking is already cancelled");
+    if (startsAt(b) <= new Date()) return fail("This experience has already started");
+    const refundAmount = b.isPaid && startsAt(b) - Date.now() >= 48 * 3600e3 ? b.totalPrice : 0;
+    Object.assign(b, { status: "cancelled", cancelledAt: new Date().toISOString(), holdExpiresAt: null });
+    if (refundAmount) { b.refund = { amount: refundAmount, status: "success", at: new Date().toISOString() }; b.paymentStatus = "refunded"; }
+    save(d);
+    return ok({ refundAmount, message: !b.isPaid ? "Booking cancelled." : refundAmount ? `Cancelled. ₹${refundAmount} will be refunded in 5–7 working days.` : "Cancelled. Experiences cancelled within 48 hours of the start aren't refunded." });
+  }
+  if (method === "get" && (m = path.match(/^\/api\/experiences\/([^/]+)$/))) { const e = d.experiences.find((x) => x._id === m[1]); return e ? ok({ experience: exOut(e) }) : fail("Experience not found"); }
   return fail(`Not available on the test site: ${method.toUpperCase()} ${path}`);
 }
 
@@ -203,10 +294,12 @@ export function installDemoApi(axios) {
   if (!DEMO_MODE) return;
   axios.defaults.adapter = async (config) => {
     const method = (config.method || "get").toLowerCase();
-    const path = (config.url || "").replace(/^https?:\/\/[^/]+/, "").split("?")[0];
+    const full = (config.url || "").replace(/^https?:\/\/[^/]+/, "");
+    const path = full.split("?")[0];
     let body = config.data;
     if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
     await new Promise((r) => setTimeout(r, 200));
+    if (method === "get") body = { ...Object.fromEntries(new URLSearchParams(full.split("?")[1] || "")), ...(config.params || {}) };
     return { data: await handle(method, path, body || {}), status: 200, statusText: "OK", headers: {}, config, request: {} };
   };
 }

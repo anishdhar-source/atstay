@@ -7,6 +7,8 @@ const Sidebar = () => {
         {name: "Dashboard", path: "/owner", icon: assets.dashboardIcon},
         {name: "Add Room", path: "/owner/add-room", icon: assets.addIcon},
         {name: "List Room", path: "/owner/list-room", icon: assets.listIcon},
+        {name: "Add Experience", path: "/owner/add-experience", icon: assets.addIcon},
+        {name: "Experiences", path: "/owner/experiences", icon: assets.listIcon},
         
     ]
   return ( 

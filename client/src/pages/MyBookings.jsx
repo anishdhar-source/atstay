@@ -61,10 +61,31 @@ const MyBookings = () => {
     }
   }, [user, fetchUserBookings]);
 
+  // Experiences booked around stays (rafting, safaris, walks...).
+  const [expBookings, setExpBookings] = useState([]);
+  const fetchExperienceBookings = useCallback(async () => {
+    try {
+      const { data } = await axios.get("/api/experiences/bookings/user", { headers: { Authorization: `Bearer ${await getToken()}` } });
+      if (data.success) setExpBookings(data.bookings || []);
+    } catch { /* experiences are optional on this page */ }
+  }, [axios, getToken]);
+  useEffect(() => { if (user) fetchExperienceBookings(); }, [user, fetchExperienceBookings]);
+  const cancelExperience = async (b) => {
+    const starts = new Date(`${b.date}T${b.time}:00`), full = starts - Date.now() >= 48 * 3600e3;
+    if (!window.confirm(b.isPaid ? (full ? "Cancel this experience? You'll get a full refund." : "Cancel this experience? It starts within 48 hours, so there's no refund.") : "Cancel this unpaid experience?")) return;
+    setCancelling(b._id);
+    try {
+      const { data } = await axios.post(`/api/experiences/bookings/${b._id}/cancel`, {}, { headers: { Authorization: `Bearer ${await getToken()}` } });
+      if (data.success) toast.success(data.message); else toast.error(data.message);
+      fetchExperienceBookings();
+    } catch (error) { toast.error(error?.response?.data?.message || error.message); }
+    finally { setCancelling(null); }
+  };
+
   const errorOf = (error, fallback) => error?.response?.data?.message || error.message || fallback;
 
   // Pay Now: create a Cashfree order and open checkout in this tab.
-  const handlePayNow = async (bookingId, phone) => {
+  const handlePayNow = async (bookingId, phone, kind = "room") => {
     if (!cashfree && !DEMO_MODE) {
       toast.error("Payment gateway is loading. Please try again in a moment.");
       return;
@@ -73,14 +94,14 @@ const MyBookings = () => {
     try {
       const { data } = await axios.post(
         "/api/payments/create-order",
-        phone ? { bookingId, phone } : { bookingId },
+        { ...(kind === "experience" ? { experienceBookingId: bookingId } : { bookingId }), ...(phone ? { phone } : {}) },
         { headers: { Authorization: `Bearer ${await getToken()}` } },
       );
       if (!data.success || !data.paymentSessionId) throw new Error(data.message || "Failed to create payment order");
       if (DEMO_MODE) {
         // Test site: skip Cashfree's page and go straight to the return step, as after a successful test payment.
         toast.success("Test payment approved. No money was charged.");
-        navigate(`/payment/callback?bookingId=${bookingId}&order_id=${encodeURIComponent(data.orderId)}`);
+        navigate(`/payment/callback?${kind === "experience" ? "experienceBookingId" : "bookingId"}=${bookingId}&order_id=${encodeURIComponent(data.orderId)}`);
         return;
       }
       cashfree.checkout({ paymentSessionId: String(data.paymentSessionId).trim(), redirectTarget: "_self" });
@@ -89,11 +110,11 @@ const MyBookings = () => {
       setProcessingPayment(null);
       if (code === "PHONE_REQUIRED") {
         const entered = window.prompt("Cashfree needs your 10-digit mobile number to take the payment:");
-        if (entered) return handlePayNow(bookingId, entered.trim());
+        if (entered) return handlePayNow(bookingId, entered.trim(), kind);
         return;
       }
       toast.error(errorOf(error, "Failed to start payment"));
-      if (code === "DATES_TAKEN") fetchUserBookings();
+      if (code === "DATES_TAKEN" || code === "SPOTS_TAKEN") { fetchUserBookings(); fetchExperienceBookings(); }
     }
   };
 
@@ -263,6 +284,49 @@ const MyBookings = () => {
           </>
         )}
       </div>
+
+      {expBookings.length > 0 && (
+        <div className="max-w-6xl mt-16 w-full text-gray-800">
+          <h2 className="font-playfair text-3xl">Experiences</h2>
+          <p className="text-gray-500 mt-1">Activities you've booked around your stays. Full refund if you cancel 48 hours or more before the start.</p>
+          <div className="mt-6 border-t border-gray-300">
+            {expBookings.map((b) => {
+              const e = b.experience || {}, starts = new Date(`${b.date}T${b.time}:00`), upcoming = starts > new Date();
+              const held = !b.isPaid && b.holdExpiresAt && new Date(b.holdExpiresAt) > new Date();
+              const st = b.status === "cancelled" ? { dot: "bg-gray-400", text: b.refund?.amount ? `Cancelled · ₹${b.refund.amount} refund ${b.refund.status === "success" ? "done" : "in progress"}` : "Cancelled" }
+                : b.isPaid ? { dot: "bg-green-500", text: upcoming ? "Paid · Confirmed" : "Completed", cls: "text-green-600" }
+                : held ? { dot: "bg-amber-500", text: `Unpaid · spots held until ${new Date(b.holdExpiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` }
+                : { dot: "bg-red-500", text: "Unpaid · hold expired, pay to re-check spots" };
+              return (
+                <div key={b._id} className="grid grid-cols-1 md:grid-cols-3 gap-6 py-6 border-b border-gray-300">
+                  <div className="flex gap-4">
+                    {e.images?.[0] && <img src={e.images[0]} alt={e.title} className="w-28 h-24 md:w-36 md:h-28 rounded object-cover shadow" />}
+                    <div className="flex flex-col gap-1"><p className="font-playfair text-lg md:text-xl">{e.title}</p><p className="text-xs text-gray-500">Near {e.hotel?.name}, {e.hotel?.city}</p><p className="text-sm">Guests: {b.guests} · Total: ₹{b.totalPrice}</p></div>
+                  </div>
+                  <div className="flex flex-col justify-center md:items-center text-sm text-gray-700">
+                    <p><span className="font-medium">Date:</span> {starts.toDateString()}</p><p className="mt-1"><span className="font-medium">Starts:</span> {b.time}</p>
+                  </div>
+                  <div className="flex flex-col items-start justify-center md:pl-10">
+                    <div className="flex items-center gap-2"><div className={`h-3 w-3 rounded-full ${st.dot}`}></div><p className={`text-sm ${st.cls || ""}`}>{st.text}</p></div>
+                    <div className="flex gap-2 mt-4">
+                      {!b.isPaid && b.status !== "cancelled" && upcoming && (
+                        <button onClick={() => handlePayNow(b._id, undefined, "experience")} disabled={processingPayment === b._id} className="px-4 py-2 text-sm border border-gray-400 rounded-full hover:bg-gray-50 cursor-pointer disabled:opacity-50">
+                          {processingPayment === b._id ? "Processing..." : "Pay Now"}
+                        </button>
+                      )}
+                      {b.status !== "cancelled" && upcoming && (
+                        <button onClick={() => cancelExperience(b)} disabled={cancelling === b._id} className="px-4 py-2 text-sm text-red-600 border border-red-200 rounded-full hover:bg-red-50 cursor-pointer disabled:opacity-50">
+                          {cancelling === b._id ? "Cancelling..." : "Cancel"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import Navbar from "./components/Navbar";
 import { Routes, Route, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
@@ -19,7 +18,10 @@ import Terms from "./pages/Terms";
 import RefundPolicy from "./pages/RefundPolicy";
 import Contact from "./pages/Contact";
 import About from "./pages/About";
-import Experience from "./components/Experience";
+import Experiences from "./pages/Experiences";
+import ExperienceDetails from "./pages/ExperienceDetails";
+import AddExperience from "./pages/hotelOwner/AddExperience";
+import ListExperience from "./pages/hotelOwner/ListExperience";
 import HelpCenter from "./pages/HelpCenter";
 import SafetyInformation from "./pages/SafetyInformation";
 import Accessibility from "./pages/Accessibility";
@@ -41,7 +43,9 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/rooms" element={<AllRooms />} />
           <Route path="/about" element={<About />} />
-          <Route path="/experience" element={<Experience />} />
+          <Route path="/experience" element={<Experiences />} />
+          <Route path="/experiences" element={<Experiences />} />
+          <Route path="/experiences/:id" element={<ExperienceDetails />} />
           <Route path="/help-center" element={<HelpCenter />} />
           <Route path="/safety-information" element={<SafetyInformation />} />
           <Route path="/accessibility" element={<Accessibility />} />
@@ -56,6 +60,8 @@ function App() {
             <Route index element={<Dashboard />} />
             <Route path="add-room" element={<AddRoom />} />
             <Route path="list-room" element={<ListRoom />} />
+            <Route path="add-experience" element={<AddExperience />} />
+            <Route path="experiences" element={<ListExperience />} />
           </Route>
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<Terms />} />

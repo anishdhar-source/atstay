@@ -4,6 +4,7 @@ import {assets, facilityIcons} from '../assets/assets'
 import { useEffect } from 'react'
 import { useAppContext } from './../context/AppContext'
 import { roomCommonData } from '../assets/assets'
+import NearbyExperiences from '../components/NearbyExperiences'
 import toast from 'react-hot-toast';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 const RoomDetails = () => {
@@ -279,6 +280,8 @@ const RoomDetails = () => {
         {room.hotel.about && <p className='mb-4'>{room.hotel.about}</p>}
         <p>You're booking a {room.roomType.toLowerCase()} at {room.hotel.name}, {room.hotel.city}. The price shown is for the room per night, taxes included.</p>
        </div>
+
+       <NearbyExperiences hotelId={room.hotel._id} city={room.hotel.city} />
 
        {/* Hosted By */}
        <div className='flex flex-col items-start gap-4'>
