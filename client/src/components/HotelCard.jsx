@@ -9,12 +9,12 @@ const HotelCard  = ({room, index}) =>
   to={'/rooms/' + room._id}
   onClick={() => scrollTo(0, 0)}
   key={room._id}
-  className='relative w-full max-w-[280px] rounded-xl mt-1 overflow-hidden bg-white text-gray-500/90 shadow-[0px_4px_4px_rgba(0,0,0,0.05)]'
+  className='relative w-full max-w-[280px] rounded-xl mt-1 overflow-hidden bg-white text-gray-500/90 shadow-[0px_4px_4px_rgba(0,0,0,0.05)] flex flex-col'
 >
   <img
     src={room.images[0]}
     alt={`${room.hotel.name} room image`}
-    className="w-full h-[200px] object-cover"
+    className="w-full h-[200px] object-cover flex-none"
   />
 
   {index % 2 === 0 && (
@@ -23,23 +23,23 @@ const HotelCard  = ({room, index}) =>
     </p>
   )}
 
-  <div className='p-4 pt-5'>
-    <div className='flex items-center justify-between gap-5'>
-      <p className='font-playfair text-xl font-medium text-gray-800'>
+  <div className='p-4 pt-5 flex flex-col flex-1'>
+    <div className='flex items-start justify-between gap-3'>
+      <p className='font-playfair text-xl font-medium text-gray-800 leading-snug line-clamp-2 min-h-[3.4rem]'>
         {room.hotel.name}
       </p>
-      <div className='flex items-center gap-1' aria-label="Rating: 4.5 stars">
+      <div className='flex items-center gap-1 flex-none mt-1' aria-label="Rating: 4.5 stars">
         <img src={assets.starIconFilled} alt="star" /> 
         <span>4.5</span>
       </div>
     </div>
 
-    <div className='flex items-start gap-1 text-sm mt-1'>
+    <div className='flex items-start gap-1 text-sm mt-1 min-h-[2.5rem]'>
       <img className='mt-[2px]' src={assets.locationIcon} alt="location-icon" />
-      <span>{room.hotel.address}</span>
+      <span className='line-clamp-2'>{room.hotel.address}</span>
     </div>
 
-    <div className='flex items-center justify-between mt-4'>
+    <div className='flex items-center justify-between mt-auto pt-4'>
       <p>
         <span className='text-xl text-gray-800'>₹{room.pricePerNight}/night</span>
       </p>
