@@ -18,7 +18,7 @@ export function ClerkProvider({ children }) {
   const [who, setWho] = useState(read);
   const [showModal, setShowModal] = useState(false);
   const signInAs = (k) => { write(k); setWho(k); setShowModal(false); window.location.reload(); };
-  const signOut = useCallback(() => { write(null); setWho(null); window.location.assign("/"); }, []);
+  const signOut = useCallback(() => { write(null); setWho(null); window.location.reload(); }, []);
   const openSignIn = useCallback(() => setShowModal(true), []);
   const getToken = useCallback(async () => (read() ? "demo-token" : null), []);
   const value = useMemo(() => ({ who, signOut, openSignIn, getToken }), [who, signOut, openSignIn, getToken]);

@@ -2,7 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, MemoryRouter } from "react-router-dom";
+import InAppLinks from "./components/InAppLinks.jsx";
+
+// VITE_ROUTER=memory keeps navigation inside the page (for previews that can't change the address bar).
+const MEMORY = import.meta.env.VITE_ROUTER === "memory";
+const Router = MEMORY ? MemoryRouter : BrowserRouter;
 import { ClerkProvider } from "@clerk/clerk-react";
 import { AppProvider } from "./context/AppContext.jsx";
 // Import your Publishable Key
@@ -23,7 +28,8 @@ if (!PUBLISHABLE_KEY) {
   );
 } else root.render(
   <ClerkProvider publishableKey={PUBLISHABLE_KEY} afterSignOutUrl="/">
-    <BrowserRouter>
+    <Router>
+      <InAppLinks />
       <AppProvider>
         <App />
         {DEMO && (
@@ -32,6 +38,6 @@ if (!PUBLISHABLE_KEY) {
           </div>
         )}
       </AppProvider>
-    </BrowserRouter>
+    </Router>
   </ClerkProvider>,
 );

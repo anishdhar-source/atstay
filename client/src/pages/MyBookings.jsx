@@ -7,7 +7,7 @@ import { load } from "@cashfreepayments/cashfree-js";
 import { DEMO_MODE } from "../demo/demoApi";
 
 const MyBookings = () => {
-  const { axios, getToken, user } = useAppContext();
+  const { axios, getToken, user, navigate } = useAppContext();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(null);
@@ -80,7 +80,7 @@ const MyBookings = () => {
       if (DEMO_MODE) {
         // Test site: skip Cashfree's page and go straight to the return step, as after a successful test payment.
         toast.success("Test payment approved. No money was charged.");
-        window.location.assign(`/payment/callback?bookingId=${bookingId}&order_id=${encodeURIComponent(data.orderId)}`);
+        navigate(`/payment/callback?bookingId=${bookingId}&order_id=${encodeURIComponent(data.orderId)}`);
         return;
       }
       cashfree.checkout({ paymentSessionId: String(data.paymentSessionId).trim(), redirectTarget: "_self" });
