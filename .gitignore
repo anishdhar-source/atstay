@@ -8,3 +8,4 @@ dist
 .env
 AtStay-Cashfree-code.zip
 client/dist-preview
+deploy-*.zip

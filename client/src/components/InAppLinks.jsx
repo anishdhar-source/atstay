@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
-const MEMORY = import.meta.env.VITE_ROUTER === "memory";
+// With memory or hash routing, plain <a href="/..."> links must be routed in-app or they leave the site.
+const MEMORY = ["memory", "hash"].includes(import.meta.env.VITE_ROUTER);
 
 // In memory mode, plain <a href="/..."> links would reload the page, so route them in-app instead.
 export default function InAppLinks() {

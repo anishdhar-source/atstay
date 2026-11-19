@@ -2,12 +2,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
-import { BrowserRouter, MemoryRouter } from "react-router-dom";
+import { BrowserRouter, HashRouter, MemoryRouter } from "react-router-dom";
 import InAppLinks from "./components/InAppLinks.jsx";
 
 // VITE_ROUTER=memory keeps navigation inside the page (for previews that can't change the address bar).
 const MEMORY = import.meta.env.VITE_ROUTER === "memory";
-const Router = MEMORY ? MemoryRouter : BrowserRouter;
+// VITE_ROUTER: "hash" for static hosts like GitHub Pages (addresses look like /#/rooms), "memory" for previews.
+const Router = import.meta.env.VITE_ROUTER === "memory" ? MemoryRouter : import.meta.env.VITE_ROUTER === "hash" ? HashRouter : BrowserRouter;
 import { ClerkProvider } from "@clerk/clerk-react";
 import { AppProvider } from "./context/AppContext.jsx";
 // Import your Publishable Key
