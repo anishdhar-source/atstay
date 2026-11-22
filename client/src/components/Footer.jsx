@@ -10,7 +10,7 @@ const Footer = () => {
           <div className='max-w-80'>
             <img src={assets.logo} alt="AtStay logo" className='mb-4 h-8 md:h-9 invert opacity-80' />
             <p className='text-sm'>
-              AtStay helps you find and book homestays across India, from Himalayan villages to Kerala's backwaters.
+              AtStay helps you find and book homestays across India, from Himalayan villages to the desert towns of Rajasthan.
             </p>
             
           </div>

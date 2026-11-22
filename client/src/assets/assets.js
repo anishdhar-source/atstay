@@ -87,18 +87,16 @@ export const assets = {
 };
 
 export const cities = [
-    "Rishikesh",
-    "Spiti",
-    "Varanasi",
-    "Goa",
-    "Manali",
+    "Almora",
     "Jaisalmer",
     "Jodhpur",
+    "Manali",
     "Nainital",
-    "Shillong",
+    "Pushkar",
+    "Rishikesh",
+    "Sainj",
     "Shimla",
-    "Rudraprayag"
-
+    "Varanasi"
 ];
 
 // Facility Icon

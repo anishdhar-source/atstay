@@ -31,7 +31,7 @@ export function ClerkProvider({ children }) {
             <h2 style={{ fontSize: 22, fontWeight: 600, margin: 0 }}>Sign in to the AtStay test site</h2>
             <p style={{ color: "#555", fontSize: 14, margin: "8px 0 18px" }}>Pick who you want to be. This is a test: no account is created and no money moves.</p>
             <button id="demo-guest" autoFocus onClick={() => signInAs("guest")} style={{ ...btn, background: "#111", color: "#fff" }}>Priya Sharma · guest<br /><small style={{ opacity: .75 }}>Book a stay, pay with a test payment, cancel for a refund</small></button>
-            <button id="demo-host" onClick={() => signInAs("host")} style={{ ...btn, marginTop: 10, background: "#E8F6F3", color: "#11463F" }}>Rajesh Negi · host of Mowgli Town<br /><small style={{ opacity: .75 }}>See guest bookings, add rooms, switch rooms on and off</small></button>
+            <button id="demo-host" onClick={() => signInAs("host")} style={{ ...btn, marginTop: 10, background: "#E8F6F3", color: "#11463F" }}>Test Host · runs Mowgli Town for this demo<br /><small style={{ opacity: .75 }}>See guest bookings, add rooms, switch rooms on and off</small></button>
             <button onClick={() => { resetDemo(); window.location.reload(); }} style={{ ...btn, marginTop: 14, background: "transparent", color: "#6B7280", fontSize: 13, textAlign: "center" }}>Reset test data on this device</button>
           </div>
         </div>

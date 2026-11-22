@@ -43,7 +43,7 @@ const AllRooms = () => {
   });
   const [selectedSort, setSelectedSort] = useState('');
 
-  const roomTypes = ['Single Bed', 'Double Bed', 'Luxury Room', 'Family Suite'];
+  const roomTypes = [...new Set((rooms || []).map((r) => r.roomType).filter(Boolean))].sort();
 
   const priceRanges = ['0 to 2000', '2000 to 3000', '3000 to 4000', '4000 to 100000'];
   const fmt = (n) => `${currency}${Number(n).toLocaleString('en-IN')}`;

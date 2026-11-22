@@ -4,7 +4,7 @@ Homestays across India, from Himalayan villages to Kerala's backwaters, plus exp
 
 **Test site:** https://anishdhar-source.github.io/atstay/
 
-The test site runs in demo mode: sample homestays and experiences, demo sign-in (Priya the guest or Rajesh the host) and simulated Cashfree test payments. Bookings stay in each visitor's browser. No real money moves.
+The test site runs in demo mode: real AtStay partner homestays with sample experiences, demo sign-in (Priya the guest or a test host) and simulated Cashfree test payments. Bookings stay in each visitor's browser. No real money moves.
 
 ## What's in this repository
 

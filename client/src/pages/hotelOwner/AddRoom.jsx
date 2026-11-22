@@ -146,10 +146,15 @@ const [loading, setLoading] = useState(false);
             <p className='text-gray-800 mt-4'>Room Type</p>
             <select value={inputs.roomType} onChange={e=>setInputs({...inputs, roomType:e.target.value})} className='border opacity-70 border-gray-300 mt-1 rounded p-2 w-full'>
               <option value="">Select Room Type</option>
-              <option value="Single Bed">Single Bed</option>
-              <option value="Double Bed">Double Bed</option>
-              <option value="Luxury Room">Luxury Room</option>
+              <option value="Single Room">Single Room</option>
+              <option value="Double Room">Double Room</option>
+              <option value="Room for 3">Room for 3</option>
+              <option value="Deluxe Room">Deluxe Room</option>
+              <option value="Super Deluxe Room">Super Deluxe Room</option>
               <option value="Family Suite">Family Suite</option>
+              <option value="Studio">Studio</option>
+              <option value="Dome Tent">Dome Tent</option>
+              <option value="Dorm Bed">Dorm Bed</option>
             </select>
           </div>
 

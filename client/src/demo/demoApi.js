@@ -13,21 +13,40 @@ import Shimla_1 from "../assets/Shimla_Hills/Shimla_Hills_1.jpg";
 import Shimla_2 from "../assets/Shimla_Hills/Shimla Hills_2.jpg";
 import Shimla_3 from "../assets/Shimla_Hills/Shimla_Hills_3.jpg";
 import Shimla_4 from "../assets/Shimla_Hills/Shimla_Hills_4.jpg";
+// Partner photos from the AtStay partner folders (property photos only).
+import Stonewood_1 from "../assets/partners/stonewood_1.jpg";
+import Stonewood_2 from "../assets/partners/stonewood_2.jpg";
+import Kamal_1 from "../assets/partners/kamal_1.jpg";
+import Kamal_2 from "../assets/partners/kamal_2.jpg";
+import Himri_1 from "../assets/partners/himri_1.jpg";
+import Hive_1 from "../assets/partners/hive_1.jpg";
+import Hive_2 from "../assets/partners/hive_2.jpg";
+import Ramda_2 from "../assets/partners/ramda_2.jpg";
+import Pushpanjali_1 from "../assets/partners/pushpanjali_1.jpg";
+import Pushpanjali_2 from "../assets/partners/pushpanjali_2.jpg";
+import Kanak_1 from "../assets/partners/kanak_1.jpg";
+import Kanak_2 from "../assets/partners/kanak_2.jpg";
+import Kappu_1 from "../assets/partners/kappu_1.jpg";
+import Ubex_Dome from "../assets/partners/ubex_dome.jpg";
+import Ubex_Dlx from "../assets/partners/ubex_dlx.jpg";
+import Ubex_Std from "../assets/partners/ubex_std.jpg";
 import ExRafting from "../assets/experiences/rafting.jpg";
 import ExAarti from "../assets/experiences/aarti.jpg";
 import ExFort from "../assets/experiences/fort.jpg";
 import ExTrain from "../assets/experiences/toytrain.jpg";
 import ExCamel from "../assets/experiences/camel.jpg";
 import ExThali from "../assets/experiences/thali.jpg";
+import ExWaterfall from "../assets/experiences/waterfall.jpg";
+import ExYoga from "../assets/experiences/yoga.jpg";
 
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 
 export const DEMO_PEOPLE = {
   guest: { id: "demo_guest", username: "Priya Sharma", email: "priya@demo.atstay" },
-  host: { id: "demo_host", username: "Rajesh Negi", email: "rajesh@demo.atstay" },
+  host: { id: "demo_host", username: "Test Host", email: "host@demo.atstay" },
 };
 export const PERSONA_KEY = "atstay_demo_user";
-const DB_KEY = "atstay_demo_db_v4"; // v4: experiences
+const DB_KEY = "atstay_demo_db_v5"; // v5: real partner homestays
 const HOLD_MIN = 30, FULL_REFUND_DAYS = 7, LATE_REFUND_PCT = 50;
 
 const read = (k, f) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } };
@@ -39,19 +58,40 @@ const nightsOf = (a, b) => Math.max(1, Math.round((startOfDay(b) - startOfDay(a)
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function seed() {
+  // Real AtStay partners. Rates are the tax-inclusive "Our prices" column of the partner sheet.
+  // Only public details here: no owner names, phone numbers or documents.
+  const H = (_id, name, address, city, owner, about) => ({ _id, name, address, city, contact: "Book through AtStay", owner, about });
   const hotels = [
-    { _id: "h_bhimkothi", name: "Bhimkothi Boutique Homestay", address: "Sadar Bazar, Ram Kund, Jaisalmer, Rajasthan", city: "Jaisalmer", contact: "+91 90000 00001", owner: "demo_owner_2", about: "A restored sandstone haveli a short walk from Jaisalmer Fort, with hand-block bedspreads, jharokha windows and a rooftop where dinner is served under the desert sky." },
-    { _id: "h_mowgli", name: "Mowgli Town", address: "Tapovan, Laxman Jhula Road, Rishikesh, Uttarakhand", city: "Rishikesh", contact: "+91 98100 00001", owner: "demo_host", about: "Pine-panelled rooms on a forested ridge above the Ganga, with a bonfire lawn and trails that start at the gate." },
-    { _id: "h_shimla", name: "Shimla Hills Cottage", address: "Mashobra Road, Shimla, Himachal Pradesh", city: "Shimla", contact: "+91 90000 00003", owner: "demo_owner_3", about: "A terraced family house on the Mashobra road, with valley-facing balconies, a kitchen garden that supplies the table and heaters for winter nights." },
+    H("h_bhimkothi", "Bhimkothi Boutique Homestay", "Patwa Haveli Road, Jaisalmer, Rajasthan", "Jaisalmer", "demo_owner_2", "A boutique homestay on Patwa Haveli Road in the old city, a short walk from Jaisalmer Fort and the Patwon ki Haveli."),
+    H("h_mowgli", "Mowgli Town", "Jeolikote, near Nainital, Uttarakhand", "Nainital", "demo_host", "A homestay in Jeolikote, the hill village on the road up to Nainital. Every stay includes welcome tea, an evening bonfire and a guided trek. Rooms sleep up to 3."),
+    H("h_ubex", "UbEx Home Rishikesh", "Tapovan, Rishikesh, Uttarakhand", "Rishikesh", "demo_owner_ubex", "A traveller-friendly stay in Tapovan with private rooms and a rooftop where you can sleep in a dome tent and watch films on the big screen. The team also runs rafting, yoga and day trips."),
+    H("h_stonewood", "Stonewood Homestay", "Khalini, Shimla, Himachal Pradesh", "Shimla", "demo_owner_4", "Wood-ceilinged rooms in Khalini, Shimla, and a glass-walled lounge at the top of the house that looks out over the hills at sunset."),
+    H("h_shimla", "Shimla Hills Homestay", "Badhai, Shimla, Himachal Pradesh", "Shimla", "demo_owner_3", "A family homestay in Badhai village outside Shimla, with balconies over terraced fields and the forested valley."),
+    H("h_himri", "Himri Mountains Homestay", "Shimla, Himachal Pradesh", "Shimla", "demo_owner_5", "A quiet family home in the hills around Shimla. Breakfast and dinner are included in the rate."),
+    H("h_kappu", "Kappu Home Stay", "Sainj, Himachal Pradesh", "Sainj", "demo_owner_6", "A wood-panelled village home in the Sainj valley, with rugs and low seating in the local style. The best-value stay on AtStay."),
+    H("h_ramda", "Ramda Guest House", "Near Binsar, Almora, Uttarakhand", "Almora", "demo_owner_7", "A hilltop guest house on the road to Binsar, looking out over the Kumaon hills. December and January are ₹1,848 a night."),
+    H("h_hive", "The Hive Pushkar", "Pushkar, Rajasthan", "Pushkar", "demo_owner_8", "A stone-walled house with a big garden at the foot of the Aravalli hills. The lawn can be set up for small celebrations."),
+    H("h_kanak", "Kanak Homestay", "Varanasi, Uttar Pradesh", "Varanasi", "demo_owner_9", "A family-run homestay in Varanasi with simple, spacious rooms and a shared lounge with a table-tennis table."),
+    H("h_pushpanjali", "Pushpanjali Homestay", "Varanasi, Uttar Pradesh", "Varanasi", "demo_owner_10", "A boutique homestay in Varanasi with its own dining room. An extra bed is ₹739 a night."),
   ];
   const r = (_id, hotel, roomType, pricePerNight, amenities, images) => ({ _id, hotel, roomType, pricePerNight, amenities, images, isAvailable: true, createdAt: "2026-10-01T00:00:00.000Z" });
+  const MV = ["Mountain View"];
   const rooms = [
-    r("demo_r1", "h_bhimkothi", "Double Bed", 2499, ["Free WiFi", "Free Breakfast", "Room Service"], [Bhimkothi_1, Bhimkothi_2, Bhimkothi_3, Bhimkothi_4]),
-    r("demo_r2", "h_mowgli", "Family Suite", 3999, ["Free WiFi", "Mountain View", "Room Service"], [Mowgli_1, Mowgli_2, Mowgli_3, Mowgli_4]),
-    r("demo_r3", "h_shimla", "Luxury Room", 4499, ["Free WiFi", "Free Breakfast", "Mountain View"], [Shimla_1, Shimla_2, Shimla_3, Shimla_4]),
-    r("demo_r4", "h_bhimkothi", "Single Bed", 1499, ["Free WiFi", "Room Service"], [Bhimkothi_3, Bhimkothi_1, Bhimkothi_2, Bhimkothi_4]),
-    r("demo_r5", "h_mowgli", "Double Bed", 2799, ["Free Breakfast", "Mountain View", "Pool Access"], [Mowgli_2, Mowgli_1, Mowgli_3, Mowgli_4]),
-    r("demo_r6", "h_shimla", "Double Bed", 3199, ["Free WiFi", "Mountain View", "Room Service"], [Shimla_3, Shimla_1, Shimla_2, Shimla_4]),
+    r("r_bhimkothi", "h_bhimkothi", "Double Room", 2217, [], [Bhimkothi_1, Bhimkothi_2, Bhimkothi_3, Bhimkothi_4]),
+    r("r_mowgli", "h_mowgli", "Room for 3", 2094, MV, [Mowgli_1, Mowgli_2, Mowgli_3, Mowgli_4]),
+    r("r_ubex_std", "h_ubex", "Standard Room", 2183, [], [Ubex_Std, Ubex_Dlx, Ubex_Dome]),
+    r("r_ubex_dlx", "h_ubex", "Deluxe Room", 2351, [], [Ubex_Dlx, Ubex_Std, Ubex_Dome]),
+    r("r_ubex_dome", "h_ubex", "Rooftop Dome Tent", 1119, [], [Ubex_Dome, Ubex_Std]),
+    r("r_stonewood_dlx", "h_stonewood", "Deluxe Room", 3080, MV, [Stonewood_2, Stonewood_1]),
+    r("r_stonewood_fam", "h_stonewood", "Family Suite", 4681, MV, [Stonewood_1, Stonewood_2]),
+    r("r_shimla", "h_shimla", "Double Room", 3696, MV, [Shimla_1, Kamal_1, Kamal_2, Shimla_3, Shimla_2, Shimla_4].slice(0, 4)),
+    r("r_himri", "h_himri", "Double Room", 3080, ["Free Breakfast", "Mountain View"], [Himri_1]),
+    r("r_kappu", "h_kappu", "Double Room", 985, MV, [Kappu_1]),
+    r("r_ramda", "h_ramda", "Double Room", 1478, MV, [Ramda_2]),
+    r("r_hive", "h_hive", "Double Room", 8288, [], [Hive_1, Hive_2]),
+    r("r_kanak_2", "h_kanak", "Deluxe Room", 1355, [], [Kanak_1, Kanak_2]),
+    r("r_kanak_3", "h_kanak", "Triple Room", 1540, [], [Kanak_1, Kanak_2]),
+    r("r_pushpanjali", "h_pushpanjali", "Deluxe Room", 2800, [], [Pushpanjali_2, Pushpanjali_1]),
   ];
   const b = (_id, user, username, room, inDays, n, guests, paid) => {
     const rm = rooms.find((x) => x._id === room);
@@ -62,11 +102,13 @@ function seed() {
   const ex = (_id, hotel, owner, title, category, durationHours, pricePerPerson, maxGuests, times, includes, meetingPoint, providedBy, image, photoCredit, description) =>
     ({ _id, hotel, owner, title, category, durationHours, pricePerPerson, maxGuests, times, includes, meetingPoint, providedBy, images: [image], photoCredit, description, isActive: true, createdAt: "2026-10-05T00:00:00.000Z" });
   const experiences = [
-    ex("demo_x1", "h_mowgli", "demo_host", "White-water rafting from Shivpuri", "Adventure", 3, 1200, 10, ["08:00", "13:00"], ["Certified river guide", "Life jacket and helmet", "Jeep from Mowgli Town and back"], "Mowgli Town gate", "Partner rafting team", ExRafting, credit("EzhilanG", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rafting_in_rishikesh.jpg"), "16 km of grade II–III rapids on the Ganga, from Shivpuri back towards Rishikesh. No experience needed; you must be 14 or older and able to swim a little. Runs September to June."),
-    ex("demo_x2", "h_mowgli", "demo_host", "Evening Ganga aarti walk", "Culture", 2.5, 500, 12, ["17:00"], ["Walk with the Negi family", "Masala chai on the way back"], "Mowgli Town gate", "Your host", ExAarti, credit("NITINRAJ0202", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:GANGA_AARTI,_Rishikesh,INDIA,2024.jpg"), "Walk down through Laxman Jhula to the riverside for the evening aarti, with time to light a diya, then chai on the way back."),
+    ex("demo_x1", "h_ubex", "demo_owner_ubex", "White-water rafting from Shivpuri", "Adventure", 3, 1200, 10, ["08:00", "13:00"], ["Certified river guide", "Life jacket and helmet", "Jeep from UbEx Home and back"], "UbEx Home reception, Tapovan", "UbEx Home team", ExRafting, credit("EzhilanG", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rafting_in_rishikesh.jpg"), "16 km of grade II–III rapids on the Ganga, from Shivpuri back towards Rishikesh. No experience needed; you must be 14 or older and able to swim a little. Runs September to June."),
+    ex("demo_x2", "h_ubex", "demo_owner_ubex", "Evening Ganga aarti walk", "Culture", 2.5, 500, 12, ["17:00"], ["Walk with someone from the UbEx team", "Masala chai on the way back"], "UbEx Home reception, Tapovan", "UbEx Home team", ExAarti, credit("NITINRAJ0202", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:GANGA_AARTI,_Rishikesh,INDIA,2024.jpg"), "Walk down from Tapovan to the riverside for the evening aarti, with time to light a diya, then chai on the way back."),
+    ex("demo_x7", "h_ubex", "demo_owner_ubex", "Breakfast by the waterfall", "Food", 3, 400, 12, ["08:00"], ["Walk to the falls with the UbEx team", "Breakfast at the waterfall"], "UbEx Home reception, Tapovan", "UbEx Home team", ExWaterfall, credit("Wittystef", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Neer_Garh_Waterfall.jpg"), "A short trip from Tapovan to a forest waterfall, with breakfast by the water. Runs for groups of 4 or more."),
+    ex("demo_x8", "h_ubex", "demo_owner_ubex", "Morning yoga drop-in", "Wellness", 1, 299, 15, ["05:00"], ["One yoga class", "Mat provided"], "UbEx Home, Tapovan", "UbEx Home team", ExYoga, credit("Yogasadhanaguru", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Kundalini_Yoga_Teacher_Training_in_Rishikesh.jpg"), "An early-morning yoga class in Tapovan, the yoga quarter of Rishikesh. All levels welcome; come on an empty stomach."),
     ex("demo_x3", "h_bhimkothi", "demo_owner_2", "Sunset camel safari at Sam dunes", "Adventure", 4, 1800, 8, ["15:30"], ["Jeep to Sam and back", "Camel ride into the dunes", "Chai at sunset"], "Bhimkothi reception", "Partner desert camp", ExCamel, credit("Dinesh Valke", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Camels_at_Sam_sand_dunes,_Jaisalmer_(44753465845).jpg"), "A 40 km drive west to the Sam dunes, a camel ride out to watch the sunset, and back by 7:30 pm."),
-    ex("demo_x4", "h_bhimkothi", "demo_owner_2", "Jaisalmer Fort heritage walk", "Culture", 2, 700, 10, ["08:00", "16:00"], ["Local guide", "Entry to the Jain temples"], "Fort main gate (Akhey Pol)", "Your host", ExFort, credit("Clément Bardot", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jaisalmer_Fort,_India.jpg"), "Walk the lanes of a fort people still live in: the havelis, the Jain temples and the ramparts, with stories from a family that has lived here for generations."),
-    ex("demo_x5", "h_bhimkothi", "demo_owner_2", "Rooftop Rajasthani thali dinner", "Food", 1.5, 650, 12, ["19:30"], ["Dal baati churma, ker sangri and more", "View of the lit-up fort"], "Bhimkothi rooftop", "Your host", ExThali, credit("Manasi nafde", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rajasthani_Thali_at_Rajdhani.jpg"), "A home-cooked Rajasthani thali on the rooftop facing the fort. Vegetarian; tell your host about any allergies."),
+    ex("demo_x4", "h_bhimkothi", "demo_owner_2", "Jaisalmer Fort heritage walk", "Culture", 2, 700, 10, ["08:00", "16:00"], ["Local guide", "Entry to the Jain temples"], "Fort main gate (Akhey Pol)", "Your host", ExFort, credit("Clément Bardot", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jaisalmer_Fort,_India.jpg"), "Walk the lanes of a fort people still live in: the havelis, the Jain temples and the ramparts."),
+    ex("demo_x5", "h_bhimkothi", "demo_owner_2", "Rajasthani thali dinner", "Food", 1.5, 650, 12, ["19:30"], ["Dal baati churma, ker sangri and more"], "Bhimkothi Boutique Homestay", "Your host", ExThali, credit("Manasi nafde", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Rajasthani_Thali_at_Rajdhani.jpg"), "A home-cooked Rajasthani thali. Vegetarian; tell your host about any allergies."),
     ex("demo_x6", "h_shimla", "demo_owner_3", "Kalka–Shimla toy train ride", "Culture", 5, 1100, 6, ["10:30"], ["Train tickets", "Taxi back to Shimla"], "Shimla railway station", "Your host", ExTrain, credit("Rajani Gairshail", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Train_at_Summer_Hill_railway_station_on_the_Kalka%E2%80%93Shimla_Railway,1.jpg"), "Ride the UNESCO-listed mountain railway from Shimla through tunnels and pine forest to Barog, then a taxi back."),
   ];
   const xb = (_id, user, username, experience, inDays, time, guests, paid) => {
@@ -78,9 +120,9 @@ function seed() {
     experiences, experienceBookings: [xb("demo_xb1", "demo_g2", "Arjun Mehta", "demo_x1", 6, "08:00", 2, true)],
     hotels, rooms, users: { demo_host: { role: "hotelOwner" }, demo_guest: { role: "user" } }, searches: {},
     bookings: [
-      b("demo_b1", "demo_g2", "Arjun Mehta", "demo_r5", 5, 3, 2, true),
-      b("demo_b2", "demo_g3", "Sara Khan", "demo_r2", 20, 2, 4, true),
-      b("demo_b3", "demo_guest", "Priya Sharma", "demo_r3", 40, 3, 2, true),
+      b("demo_b1", "demo_g2", "Arjun Mehta", "r_mowgli", 5, 3, 2, true),
+      b("demo_b2", "demo_g3", "Sara Khan", "r_mowgli", 20, 2, 3, true),
+      b("demo_b3", "demo_guest", "Priya Sharma", "r_stonewood_dlx", 40, 3, 2, true),
     ],
   };
 }

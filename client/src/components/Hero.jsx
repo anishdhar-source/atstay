@@ -80,7 +80,7 @@ const Hero = () => {
                     Discover Your Perfect Getaway
                 </h1>
                 <p className="max-w-lg mt-2 text-sm md:text-base">
-                    Stay with local families in the hills, deserts and backwaters of India. Book in minutes and pay securely.
+                    Stay with local families in the Himalayas, the Thar desert and the ghats of Varanasi. Book in minutes and pay securely.
                 </p>
             </div>
 
