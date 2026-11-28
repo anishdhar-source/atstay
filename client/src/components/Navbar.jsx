@@ -49,7 +49,7 @@ const Navbar = () => {
             
             {/* Logo */}
             <Link to='/'>
-                <img src={assets.logo} alt="logo" className={`h-15 ${isScrolled && "invert opacity-80"}`} />
+                <img src={assets.logo} alt="logo" className={`h-15 ${isScrolled ? "brightness-[0.6]" : ""}`} />
             </Link>
 
             {/* Desktop Nav */}

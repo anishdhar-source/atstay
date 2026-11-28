@@ -8,7 +8,7 @@ const Footer = () => {
       <div className='bg-[#67c7b9] text-black-100/80 pt-8 px-6 md:px-16 lg:px-24 xl:px-32'>
         <div className='flex flex-wrap justify-between gap-12 md:gap-6'>
           <div className='max-w-80'>
-            <img src={assets.logo} alt="AtStay logo" className='mb-4 h-8 md:h-9 invert opacity-80' />
+            <img src={assets.logo} alt="AtStay logo" className='mb-4 h-8 md:h-9 brightness-[0.45]' />
             <p className='text-sm'>
               AtStay helps you find and book homestays across India, from Himalayan villages to the desert towns of Rajasthan.
             </p>
