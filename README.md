@@ -18,4 +18,4 @@ The test site runs in demo mode: real AtStay partner homestays with sample exper
 
 ## Going live with real data
 
-The real site needs a MongoDB database, Clerk keys, Cashfree keys and Cloudinary for photos. See `server/.env.cashfree.example`, `client/.env.cashfree.example` and `CASHFREE_SETUP.md`. Never commit keys to this repository; add them in the hosting provider's settings.
+The real site needs a MongoDB database, Clerk keys, Cashfree keys and Cloudinary for photos. See `docs/TECH_HANDOVER.md` (setup, database, API, deployment), `server/.env.example`, `client/.env.example` and `CASHFREE_SETUP.md`. Never commit keys to this repository; add them in the hosting provider's settings.

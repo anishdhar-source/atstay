@@ -1,0 +1,269 @@
+{
+  "_note": "Real AtStay partner homestays used on the test site. Prices are the tax-inclusive 'Our prices' column of the 2023 partner sheet and must be re-confirmed with each owner. No owner contacts or documents are included. Images are files in this repo; upload them to Cloudinary and store the returned URLs in Room.images.",
+  "hotels": [
+    {
+      "id": "h_bhimkothi",
+      "name": "Bhimkothi Boutique Homestay",
+      "address": "Patwa Haveli Road, Jaisalmer, Rajasthan",
+      "city": "Jaisalmer",
+      "about": "A boutique homestay on Patwa Haveli Road in the old city, a short walk from Jaisalmer Fort and the Patwon ki Haveli."
+    },
+    {
+      "id": "h_mowgli",
+      "name": "Mowgli Town",
+      "address": "Jeolikote, near Nainital, Uttarakhand",
+      "city": "Nainital",
+      "about": "A homestay in Jeolikote, the hill village on the road up to Nainital. Every stay includes welcome tea, an evening bonfire and a guided trek. Rooms sleep up to 3."
+    },
+    {
+      "id": "h_ubex",
+      "name": "UbEx Home Rishikesh",
+      "address": "Tapovan, Rishikesh, Uttarakhand",
+      "city": "Rishikesh",
+      "about": "A traveller-friendly stay in Tapovan with private rooms and a rooftop where you can sleep in a dome tent and watch films on the big screen. The team also runs rafting, yoga and day trips."
+    },
+    {
+      "id": "h_stonewood",
+      "name": "Stonewood Homestay",
+      "address": "Khalini, Shimla, Himachal Pradesh",
+      "city": "Shimla",
+      "about": "Wood-ceilinged rooms in Khalini, Shimla, and a glass-walled lounge at the top of the house that looks out over the hills at sunset."
+    },
+    {
+      "id": "h_shimla",
+      "name": "Shimla Hills Homestay",
+      "address": "Badhai, Shimla, Himachal Pradesh",
+      "city": "Shimla",
+      "about": "A family homestay in Badhai village outside Shimla, with balconies over terraced fields and the forested valley."
+    },
+    {
+      "id": "h_himri",
+      "name": "Himri Mountains Homestay",
+      "address": "Shimla, Himachal Pradesh",
+      "city": "Shimla",
+      "about": "A quiet family home in the hills around Shimla. Breakfast and dinner are included in the rate."
+    },
+    {
+      "id": "h_kappu",
+      "name": "Kappu Home Stay",
+      "address": "Sainj, Himachal Pradesh",
+      "city": "Sainj",
+      "about": "A wood-panelled village home in the Sainj valley, with rugs and low seating in the local style. The best-value stay on AtStay."
+    },
+    {
+      "id": "h_ramda",
+      "name": "Ramda Guest House",
+      "address": "Near Binsar, Almora, Uttarakhand",
+      "city": "Almora",
+      "about": "A hilltop guest house on the road to Binsar, looking out over the Kumaon hills. December and January are ₹1,848 a night."
+    },
+    {
+      "id": "h_hive",
+      "name": "The Hive Pushkar",
+      "address": "Pushkar, Rajasthan",
+      "city": "Pushkar",
+      "about": "A stone-walled house with a big garden at the foot of the Aravalli hills. The lawn can be set up for small celebrations."
+    },
+    {
+      "id": "h_kanak",
+      "name": "Kanak Homestay",
+      "address": "Varanasi, Uttar Pradesh",
+      "city": "Varanasi",
+      "about": "A family-run homestay in Varanasi with simple, spacious rooms and a shared lounge with a table-tennis table."
+    },
+    {
+      "id": "h_pushpanjali",
+      "name": "Pushpanjali Homestay",
+      "address": "Varanasi, Uttar Pradesh",
+      "city": "Varanasi",
+      "about": "A boutique homestay in Varanasi with its own dining room. An extra bed is ₹739 a night."
+    }
+  ],
+  "rooms": [
+    {
+      "id": "r_bhimkothi",
+      "hotel": "h_bhimkothi",
+      "roomType": "Double Room",
+      "pricePerNight": 2217,
+      "amenities": [],
+      "images": [
+        "client/src/assets/Bhimkothi/Bhimkothi_1.jpg",
+        "client/src/assets/Bhimkothi/Bhimkothi_2.jpg",
+        "client/src/assets/Bhimkothi/Bhimkothi_3.jpg",
+        "client/src/assets/Bhimkothi/Bhimkothi_4.jpg"
+      ]
+    },
+    {
+      "id": "r_mowgli",
+      "hotel": "h_mowgli",
+      "roomType": "Room for 3",
+      "pricePerNight": 2094,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/Mowgli/Mowgli_1.jpg",
+        "client/src/assets/Mowgli/Mowgli_2.jpg",
+        "client/src/assets/Mowgli/Mowgli_3.jpg",
+        "client/src/assets/Mowgli/Mowgli_4.jpg"
+      ]
+    },
+    {
+      "id": "r_ubex_std",
+      "hotel": "h_ubex",
+      "roomType": "Standard Room",
+      "pricePerNight": 2183,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/ubex_std.jpg",
+        "client/src/assets/partners/ubex_dlx.jpg",
+        "client/src/assets/partners/ubex_dome.jpg"
+      ]
+    },
+    {
+      "id": "r_ubex_dlx",
+      "hotel": "h_ubex",
+      "roomType": "Deluxe Room",
+      "pricePerNight": 2351,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/ubex_dlx.jpg",
+        "client/src/assets/partners/ubex_std.jpg",
+        "client/src/assets/partners/ubex_dome.jpg"
+      ]
+    },
+    {
+      "id": "r_ubex_dome",
+      "hotel": "h_ubex",
+      "roomType": "Rooftop Dome Tent",
+      "pricePerNight": 1119,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/ubex_dome.jpg",
+        "client/src/assets/partners/ubex_std.jpg"
+      ]
+    },
+    {
+      "id": "r_stonewood_dlx",
+      "hotel": "h_stonewood",
+      "roomType": "Deluxe Room",
+      "pricePerNight": 3080,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/partners/stonewood_2.jpg",
+        "client/src/assets/partners/stonewood_1.jpg"
+      ]
+    },
+    {
+      "id": "r_stonewood_fam",
+      "hotel": "h_stonewood",
+      "roomType": "Family Suite",
+      "pricePerNight": 4681,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/partners/stonewood_1.jpg",
+        "client/src/assets/partners/stonewood_2.jpg"
+      ]
+    },
+    {
+      "id": "r_shimla",
+      "hotel": "h_shimla",
+      "roomType": "Double Room",
+      "pricePerNight": 3696,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/Shimla_Hills/Shimla_Hills_1.jpg",
+        "client/src/assets/partners/kamal_1.jpg",
+        "client/src/assets/partners/kamal_2.jpg",
+        "client/src/assets/Shimla_Hills/Shimla_Hills_3.jpg"
+      ]
+    },
+    {
+      "id": "r_himri",
+      "hotel": "h_himri",
+      "roomType": "Double Room",
+      "pricePerNight": 3080,
+      "amenities": [
+        "Free Breakfast",
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/partners/himri_1.jpg"
+      ]
+    },
+    {
+      "id": "r_kappu",
+      "hotel": "h_kappu",
+      "roomType": "Double Room",
+      "pricePerNight": 985,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/partners/kappu_1.jpg"
+      ]
+    },
+    {
+      "id": "r_ramda",
+      "hotel": "h_ramda",
+      "roomType": "Double Room",
+      "pricePerNight": 1478,
+      "amenities": [
+        "Mountain View"
+      ],
+      "images": [
+        "client/src/assets/partners/ramda_2.jpg"
+      ]
+    },
+    {
+      "id": "r_hive",
+      "hotel": "h_hive",
+      "roomType": "Double Room",
+      "pricePerNight": 8288,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/hive_1.jpg",
+        "client/src/assets/partners/hive_2.jpg"
+      ]
+    },
+    {
+      "id": "r_kanak_2",
+      "hotel": "h_kanak",
+      "roomType": "Deluxe Room",
+      "pricePerNight": 1355,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/kanak_1.jpg",
+        "client/src/assets/partners/kanak_2.jpg"
+      ]
+    },
+    {
+      "id": "r_kanak_3",
+      "hotel": "h_kanak",
+      "roomType": "Triple Room",
+      "pricePerNight": 1540,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/kanak_1.jpg",
+        "client/src/assets/partners/kanak_2.jpg"
+      ]
+    },
+    {
+      "id": "r_pushpanjali",
+      "hotel": "h_pushpanjali",
+      "roomType": "Deluxe Room",
+      "pricePerNight": 2800,
+      "amenities": [],
+      "images": [
+        "client/src/assets/partners/pushpanjali_2.jpg",
+        "client/src/assets/partners/pushpanjali_1.jpg"
+      ]
+    }
+  ]
+}

@@ -8,11 +8,11 @@ The payment code is ready. Until the keys below are added, the site shows
 2. Developers → API Keys → copy **App ID** and **Secret Key**.
 
 ## 2. Add them to the backend (never commit them to git)
-See `server/.env.cashfree.example`. Set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`,
+See `server/.env.example`. Set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`,
 `CASHFREE_ENVIRONMENT=sandbox`, `FRONTEND_URL`, `BACKEND_URL`. Redeploy.
 
 ## 3. Frontend
-Set `VITE_CASHFREE_MODE=sandbox` (see `client/.env.cashfree.example`). Redeploy.
+Set `VITE_CASHFREE_MODE=sandbox` (see `client/.env.example`). Redeploy.
 
 ## 4. Webhook (confirms payments even if the guest closes the tab)
 Cashfree dashboard → Developers → Webhooks → add
