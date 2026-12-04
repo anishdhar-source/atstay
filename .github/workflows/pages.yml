@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # If the repository's Pages source is still "Deploy from a branch", GitHub's own
+  # "pages build and deployment" also publishes on every push (it renders the README).
+  # Re-publish the app after it finishes so the AtStay site always wins.
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -20,6 +26,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # On a push, give GitHub's branch build time to finish first, so this deploy lands last.
+      - name: Wait for GitHub's own Pages build
+        if: github.event_name == 'push'
+        run: sleep 75
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
