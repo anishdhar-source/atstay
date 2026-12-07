@@ -1,0 +1,18 @@
+{
+  "name": "atstay-pay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AtStay Pay: create a payment request, share the link, get paid through Cashfree.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/e2e.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "mongoose": "^8.18.1"
+  }
+}

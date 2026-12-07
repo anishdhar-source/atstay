@@ -19,3 +19,8 @@ The test site runs in demo mode: real AtStay partner homestays with sample exper
 ## Going live with real data
 
 The real site needs a MongoDB database, Clerk keys, Cashfree keys and Cloudinary for photos. See `docs/TECH_HANDOVER.md` (setup, database, API, deployment), `server/.env.example`, `client/.env.example` and `CASHFREE_SETUP.md`. Never commit keys to this repository; add them in the hosting provider's settings.
+
+## AtStay Pay (pay-by-link portal)
+
+`pay/` is a separate small app: the team creates a payment request, shares the link on WhatsApp,
+and the customer pays through Cashfree. See `pay/README.md`. Deploys to Render with `render.yaml`.

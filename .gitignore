@@ -9,3 +9,6 @@ dist
 AtStay-Cashfree-code.zip
 client/dist-preview
 deploy-*.zip
+
+# AtStay Pay local test data
+pay/data/
