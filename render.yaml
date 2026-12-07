@@ -20,6 +20,10 @@ services:
         value: AtStayPay
       - key: PUBLIC_URL
         sync: false
+      - key: BRAND_NAME
+        value: AtStay          # set to Atraski to show the Atraski name on the pages
+      - key: BRAND_SITE
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: SESSION_SECRET

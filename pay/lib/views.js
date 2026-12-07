@@ -1,4 +1,8 @@
 // Server-rendered pages. Every value from users goes through esc().
+// The name and website shown to customers come from settings, so the same portal can run as
+// AtStay (default) or Atraski, e.g. BRAND_NAME=Atraski BRAND_SITE=atraski.com.
+const brand = () => process.env.BRAND_NAME || "AtStay";
+const footer = () => process.env.BRAND_FOOTER || (brand() === "AtStay" ? "AtStay · by Atraski · atstay.in" : `${brand()}${process.env.BRAND_SITE ? " · " + process.env.BRAND_SITE : ""}`);
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2, maximumFractionDigits: 2 });
 const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "");
@@ -60,13 +64,13 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 
 export function page(title, body, { admin } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · AtStay Pay</title><meta name="robots" content="noindex"><style>${CSS}</style></head><body>
-<header class="top"><div class="in"><a class="logo" href="${admin ? "/admin" : "#"}">AtStay <span>Pay</span></a>${admin ? `<form method="post" action="/admin/logout"><button type="submit">Sign out</button></form>` : ""}</div></header>
+<title>${esc(title)} · ${esc(brand())} Pay</title><meta name="robots" content="noindex"><style>${CSS}</style></head><body>
+<header class="top"><div class="in"><a class="logo" href="${admin ? "/admin" : "#"}">${esc(brand())} <span>Pay</span></a>${admin ? `<form method="post" action="/admin/logout"><button type="submit">Sign out</button></form>` : ""}</div></header>
 ${body}</body></html>`;
 }
 
 export function loginPage(error) {
-  return page("Sign in", `<main style="max-width:420px"><h1>Team sign-in</h1><p class="sub">Create and track AtStay payment links.</p>
+  return page("Sign in", `<main style="max-width:420px"><h1>Team sign-in</h1><p class="sub">Create and track ${esc(brand())} payment links.</p>
 ${error ? `<div class="notice bad">${esc(error)}</div>` : ""}
 <form class="card" method="post" action="/admin/login">
 <label for="name">Your name</label><input id="name" name="name" required maxlength="40" autocomplete="name">
@@ -80,7 +84,7 @@ const statusPill = (s) => `<span class="pill ${esc(s)}">${esc(s)}</span>`;
 export function waLink(r, url) {
   const digits = String(r.customerPhone || "").replace(/\D/g, "");
   const phone = digits.length === 10 ? "91" + digits : digits;
-  const text = `Hi ${r.customerName.split(" ")[0]}, here is your AtStay payment link for ${r.purpose}: ${rupees(r.amount)}\n${url}`;
+  const text = `Hi ${r.customerName.split(" ")[0]}, here is your ${brand()} payment link for ${r.purpose}: ${rupees(r.amount)}\n${url}`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
@@ -144,16 +148,16 @@ const COPY_JS = `<script>document.addEventListener("click",function(e){var b=e.t
 
 // ---------------- Customer page ----------------
 export function payPage({ r, state, mode, message }) {
-  const head = `<div class="muted" style="font-size:14px">Payment request from <b style="color:var(--forest)">AtStay</b></div>`;
+  const head = `<div class="muted" style="font-size:14px">Payment request from <b style="color:var(--forest)">${esc(brand())}</b></div>`;
   const details = `<div class="row"><span>For</span><span>${esc(r.purpose)}</span></div><div class="row"><span>Name</span><span>${esc(r.customerName)}</span></div>`;
   let body;
   if (state === "paid") {
     body = `<div class="tick">✓</div><h1>Payment received</h1><div class="amount">${rupees(r.amount)}</div><p class="muted" style="margin-top:0">Thank you, ${esc(r.customerName.split(" ")[0])}. You can close this page or screenshot it as your receipt.</p>
 ${details}<div class="row"><span>Paid on</span><span>${when(r.paidAt)}</span></div><div class="row"><span>Reference</span><span>${esc(r.cfPaymentId || r.paidOrderId || "")}</span></div>`;
   } else if (state === "cancelled" || state === "expired") {
-    body = `${head}<h1 style="margin-top:10px">This link is ${state === "expired" ? "no longer active" : "cancelled"}</h1><p class="muted">Please ask AtStay for a new payment link.</p>${details}`;
+    body = `${head}<h1 style="margin-top:10px">This link is ${state === "expired" ? "no longer active" : "cancelled"}</h1><p class="muted">Please ask ${esc(brand())} for a new payment link.</p>${details}`;
   } else if (state === "unavailable") {
-    body = `${head}<div class="amount">${rupees(r.amount)}</div>${details}<div class="notice warn" style="margin-top:16px">Online payment isn't switched on yet. Please contact AtStay.</div>`;
+    body = `${head}<div class="amount">${rupees(r.amount)}</div>${details}<div class="notice warn" style="margin-top:16px">Online payment isn't switched on yet. Please contact ${esc(brand())}.</div>`;
   } else {
     body = `${head}<div class="amount">${rupees(r.amount)}</div>${details}
 ${message ? `<div class="notice ${message.kind}" style="margin-top:16px">${esc(message.text)}</div>` : ""}
@@ -179,11 +183,11 @@ document.getElementById("payform").addEventListener("submit", async function (e)
 });
 </script>`;
   }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay ${esc(rupees(r.amount))} · AtStay</title><meta name="robots" content="noindex"><style>${CSS}</style></head><body>
-<header class="top"><div class="in" style="max-width:460px"><span class="logo">AtStay <span>Pay</span></span></div></header>
-<div class="pay"><div class="card">${body}</div><p class="foot">AtStay · by Atraski · atstay.in</p></div></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pay ${esc(rupees(r.amount))} · ${esc(brand())}</title><meta name="robots" content="noindex"><style>${CSS}</style></head><body>
+<header class="top"><div class="in" style="max-width:460px"><span class="logo">${esc(brand())} <span>Pay</span></span></div></header>
+<div class="pay"><div class="card">${body}</div><p class="foot">${esc(footer())}</p></div></body></html>`;
 }
 
 export function notFoundPage() {
-  return page("Link not found", `<main style="max-width:460px"><h1>Link not found</h1><p class="sub">Check the link, or ask AtStay to send it again.</p></main>`);
+  return page("Link not found", `<main style="max-width:460px"><h1>Link not found</h1><p class="sub">Check the link, or ask ${esc(brand())} to send it again.</p></main>`);
 }

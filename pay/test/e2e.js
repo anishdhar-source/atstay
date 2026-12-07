@@ -176,6 +176,14 @@ try {
   ok(r.headers.get("content-type").startsWith("text/csv") && r.text.includes("Arjun Mehta") && r.text.split("\n").length === 6, "CSV export has every request");
   r = await req("GET", "/admin");
   ok(r.text.includes("₹7,199.50"), "dashboard totals collected money (4,500 + 2,400.50 + 299)");
+  // Atraski branding through settings
+  process.env.BRAND_NAME = "Atraski"; process.env.BRAND_SITE = "atraski.com";
+  cookie = "";
+  r = await req("GET", `/p/${id2}`);
+  ok(r.text.includes("Payment request") || r.text.includes("Payment received"), "customer page still works with Atraski branding");
+  ok(r.text.includes("Atraski <span>Pay</span>") && r.text.includes("Atraski · atraski.com") && !r.text.includes("AtStay"), "pages show Atraski, not AtStay, when BRAND_NAME=Atraski");
+  delete process.env.BRAND_NAME; delete process.env.BRAND_SITE;
+  cookie = adminCookie;
   await req("POST", "/admin/logout");
   r = await req("GET", "/admin");
   ok(r.status === 303, "signed out");

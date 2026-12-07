@@ -40,7 +40,13 @@ Without `MONGODB_URI`, requests are kept in `data/requests.json` (local testing 
    - `CASHFREE_ENVIRONMENT`: `sandbox` while testing, `production` with live keys
 3. In Cashfree → Developers → Webhooks, add `https://<PUBLIC_URL>/webhook/cashfree`
    (payment success, failed and user dropped; version 2023-08-01).
-4. Optional: point `pay.atstay.in` at the Render service (Render → Settings → Custom domain).
+4. Optional: give it your own address, for example `pay.atstay.in` or `pay.atraski.com`
+   (Render → Settings → Custom domain, then add the CNAME record Render shows at your domain provider),
+   and set `PUBLIC_URL` to that address.
+
 5. Test with sandbox keys, then switch to live keys and make one ₹1 payment before using it with customers.
+
+To run it under the Atraski name instead of AtStay, also set `BRAND_NAME=Atraski` and
+`BRAND_SITE` to your Atraski website. The pages, WhatsApp message and receipt then say Atraski.
 
 Never put real keys in this repository; they belong only in the hosting settings.
