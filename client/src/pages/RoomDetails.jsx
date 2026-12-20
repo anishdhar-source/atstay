@@ -5,7 +5,9 @@ import { useEffect } from 'react'
 import { useAppContext } from './../context/AppContext'
 import { roomCommonData } from '../assets/assets'
 import NearbyExperiences from '../components/NearbyExperiences'
-import PayByForm, { PAYMENT_FORM_URL, bookingRef, nightsBetween } from '../components/PayByForm'
+import PayByForm from '../components/PayByForm'
+import { PAYMENT_FORM_URL, bookingRef, nightsBetween } from '../config/paymentForm'
+import { clashFor, maxGuestsFor } from '../config/bookingRules'
 import toast from 'react-hot-toast';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 const RoomDetails = () => {
@@ -75,6 +77,17 @@ const RoomDetails = () => {
             toast.error('Check-out must be after check-in');
             return;
           }
+          const maxGuests = maxGuestsFor(room);
+          if (Number(guests) < 1 || Number(guests) > maxGuests) {
+            toast.error(`This room sleeps up to ${maxGuests} guests`);
+            return;
+          }
+          const clash = clashFor(room._id, checkInDate, checkOutDate);
+          if (clash) {
+            const d = (x) => new Date(`${x}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+            toast.error(`Already booked from ${d(clash[0])} to ${d(clash[1])}. Please pick other dates.`);
+            return;
+          }
           const nights = nightsBetween(checkInDate, checkOutDate);
           const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
           setPaySummary({
@@ -132,11 +145,12 @@ const RoomDetails = () => {
     
     useEffect(()=>
         {
+          // Re-run when the room id changes too, so moving between rooms shows the right one.
           const room = rooms.find(room => room._id === id)
-          room && setRoom(room)
-          room && setMainImage(room.images[0])
-
-        },[rooms])
+          setRoom(room || null)
+          setMainImage(room ? room.images[0] : null)
+          setPaySummary(null)
+        },[rooms, id])
 
     // Handle booking after successful sign-in
     useEffect(() => {
@@ -258,12 +272,13 @@ const RoomDetails = () => {
           <div className='w-px h-15 bg-gray-300/70 max-md:hidden'></div>
 
            <div className='flex flex-col'>
-  <label htmlFor='guests' className='font-medium'>Guests</label>
+  <label htmlFor='guests' className='font-medium'>Guests{PAYMENT_FORM_URL ? ` (max ${maxGuestsFor(room)})` : ''}</label>
   <input onChange={(e)=>setGuests(e.target.value)} value={guests}
     type="number" 
     id="guests" 
     placeholder='1' 
-    min="1"  // 👈 Yeh line add kari hai
+    min="1"
+    max={PAYMENT_FORM_URL ? maxGuestsFor(room) : undefined}
     className='max-w-20 rounded border border-gray-300 px-3 py-2 mt-1.5 outline-none' 
     required 
   />

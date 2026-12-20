@@ -4,7 +4,9 @@ import { useClerk } from "@clerk/clerk-react";
 import toast from "react-hot-toast";
 import { assets } from "../assets/assets";
 import { useAppContext } from "../context/AppContext";
-import PayByForm, { PAYMENT_FORM_URL, bookingRef } from "../components/PayByForm";
+import PayByForm from "../components/PayByForm";
+import { PAYMENT_FORM_URL, bookingRef } from "../config/paymentForm";
+import { experienceDayBlocked } from "../config/bookingRules";
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -41,13 +43,15 @@ const ExperienceDetails = () => {
 
   const slot = slots.find((s) => s.time === time);
   const total = exp.pricePerPerson * guests;
-  const canBook = date && slot && !slot.past && guests <= slot.left;
+  // Interim (Cashfree form): no live spot counts, so only the group size and blocked days limit a booking.
+  const dayBlocked = PAYMENT_FORM_URL && date && experienceDayBlocked(exp._id, date);
+  const canBook = PAYMENT_FORM_URL ? date && slot && !slot.past && !dayBlocked && guests <= exp.maxGuests : date && slot && !slot.past && guests <= slot.left;
   const hours = exp.durationHours >= 1 ? `${exp.durationHours} hour${exp.durationHours > 1 ? "s" : ""}` : `${exp.durationHours * 60} minutes`;
 
   const book = async () => {
     if (PAYMENT_FORM_URL) {
       // Interim: pay through AtStay's Cashfree Payment Form (no sign-in needed).
-      if (!canBook) { toast.error(!date ? "Pick a date first" : !slot ? "Pick a start time" : `Only ${slot.left} spots left at ${time}`); return; }
+      if (!canBook) { toast.error(!date ? "Pick a date first" : dayBlocked ? "Not running on this day. Please pick another date." : !slot ? "Pick a start time" : slot.past ? "That time has passed" : `Groups are up to ${exp.maxGuests}`); return; }
       const day = new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
       setPaySummary({
         ref: bookingRef(exp.title, date),
@@ -96,9 +100,9 @@ const ExperienceDetails = () => {
             {date && (
               <div><p className="text-gray-800 font-medium mb-2">Start time</p>
                 <div className="flex flex-wrap gap-2">{slots.map((s) => (
-                  <button key={s.time} type="button" disabled={s.left === 0 || s.past} onClick={() => setTime(s.time)} aria-pressed={time === s.time}
+                  <button key={s.time} type="button" disabled={PAYMENT_FORM_URL ? s.past || dayBlocked : s.left === 0 || s.past} onClick={() => setTime(s.time)} aria-pressed={time === s.time}
                     className={`px-4 py-2 rounded-lg border text-sm ${time === s.time ? "bg-black text-white border-black" : "bg-white border-gray-300"} disabled:opacity-40 disabled:cursor-not-allowed`}>
-                    {s.time}<span className="block text-xs opacity-80">{s.past ? "passed" : s.left === 0 ? "full" : `${s.left} left`}</span>
+                    {s.time}{PAYMENT_FORM_URL ? (s.past ? <span className="block text-xs opacity-80">passed</span> : null) : <span className="block text-xs opacity-80">{s.past ? "passed" : s.left === 0 ? "full" : `${s.left} left`}</span>}
                   </button>))}
                 </div>
               </div>

@@ -140,11 +140,13 @@ const Contact = () => {
           <div className="border-l-4 border-[#67c7b9] pl-5">
             <h2 className="font-playfair text-2xl mb-3">Quick answers</h2>
             <ul className="space-y-2 text-gray-700">
+              {!import.meta.env.VITE_PAYMENT_FORM_URL && (
               <li>
                 <Link to="/my-bookings" className="underline">
                   Check your bookings
                 </Link>
               </li>
+              )}
               <li>
                 <Link to="/refund-policy" className="underline">
                   Refund policy

@@ -1,5 +1,6 @@
 import Navbar from "./components/Navbar";
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation, Navigate } from "react-router-dom";
+import { PAYMENT_FORM_URL } from "./config/paymentForm";
 import Home from "./pages/Home";
 import Footer from "./components/Footer";
 import AllRooms from "./pages/AllRooms";
@@ -54,9 +55,10 @@ function App() {
           <Route path="/press" element={<Press />} />
           <Route path="/careers" element={<Careers />} />
           <Route path="/rooms/:id" element={<RoomDetails />} />
-          <Route path="/my-bookings" element={<MyBookings />} />
-          <Route path="/payment/callback" element={<PaymentCallback />} />
-          <Route path="/owner" element={<Layout />}>
+          {/* While payments go through the Cashfree form there are no accounts, so these pages send guests home. */}
+          <Route path="/my-bookings" element={PAYMENT_FORM_URL ? <Navigate to="/" replace /> : <MyBookings />} />
+          <Route path="/payment/callback" element={PAYMENT_FORM_URL ? <Navigate to="/" replace /> : <PaymentCallback />} />
+          <Route path="/owner" element={PAYMENT_FORM_URL ? <Navigate to="/" replace /> : <Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="add-room" element={<AddRoom />} />
             <Route path="list-room" element={<ListRoom />} />

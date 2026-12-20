@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { PAYMENT_FORM_URL } from '../config/paymentForm';
 import { Link, useLocation } from "react-router-dom";
 import { assets } from "../assets/assets";
 import { useClerk, UserButton } from '@clerk/clerk-react';
@@ -25,7 +26,10 @@ const Navbar = () => {
 
     const { openSignIn } = useClerk();
     const location = useLocation();
-    const { user, navigate, isOwner, setShowHotelReg } = useAppContext(); // <-- fixed call
+    const { user: signedInUser, navigate, isOwner, setShowHotelReg } = useAppContext();
+    // While payments go through the Cashfree form there are no accounts: hide sign-in and host tools.
+    const accounts = !PAYMENT_FORM_URL;
+    const user = accounts ? signedInUser : null;
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -89,7 +93,7 @@ const Navbar = () => {
                     className={`${isScrolled ? 'invert' : ''} h-7 transition-all cursor-pointer`}
                 />
 
-                {user ? (
+                {!accounts ? null : user ? (
                     <UserButton>
                         <UserButton.MenuItems>
                             <UserButton.Action label="My Bookings" labelIcon={<BookIcon />} onClick={() => navigate('/my-bookings')} />
@@ -133,7 +137,7 @@ const Navbar = () => {
                     </button>
                 )}
 
-                {!user && (
+                {accounts && !user && (
                     <button onClick={openSignIn} className="bg-black text-white px-8 py-2.5 rounded-full transition-all duration-500">
                         Login
                     </button>
