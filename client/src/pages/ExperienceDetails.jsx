@@ -4,6 +4,7 @@ import { useClerk } from "@clerk/clerk-react";
 import toast from "react-hot-toast";
 import { assets } from "../assets/assets";
 import { useAppContext } from "../context/AppContext";
+import PayByForm, { PAYMENT_FORM_URL, bookingRef } from "../components/PayByForm";
 
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -19,6 +20,7 @@ const ExperienceDetails = () => {
   const [time, setTime] = useState("");
   const [guests, setGuests] = useState(2);
   const [busy, setBusy] = useState(false);
+  const [paySummary, setPaySummary] = useState(null);
 
   useEffect(() => {
     axios.get(`/api/experiences/${id}`).then(({ data }) => (data.success ? setExp(data.experience) : setMissing(true))).catch(() => setMissing(true));
@@ -43,6 +45,18 @@ const ExperienceDetails = () => {
   const hours = exp.durationHours >= 1 ? `${exp.durationHours} hour${exp.durationHours > 1 ? "s" : ""}` : `${exp.durationHours * 60} minutes`;
 
   const book = async () => {
+    if (PAYMENT_FORM_URL) {
+      // Interim: pay through AtStay's Cashfree Payment Form (no sign-in needed).
+      if (!canBook) { toast.error(!date ? "Pick a date first" : !slot ? "Pick a start time" : `Only ${slot.left} spots left at ${time}`); return; }
+      const day = new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      setPaySummary({
+        ref: bookingRef(exp.title, date),
+        title: `${exp.title}, near ${exp.hotel?.name || ""}, ${exp.hotel?.city || ""}`,
+        lines: [`${day} at ${time}`, `${guests} guest${guests > 1 ? "s" : ""} · ${currency}${exp.pricePerPerson.toLocaleString("en-IN")} per person`],
+        total,
+      });
+      return;
+    }
     if (!user) { openSignIn(); return; }
     if (!canBook) { toast.error(!date ? "Pick a date first" : !slot ? "Pick a start time" : `Only ${slot.left} spots left at ${time}`); return; }
     setBusy(true);
@@ -98,11 +112,12 @@ const ExperienceDetails = () => {
               </div>
             </div>
             <div className="flex justify-between border-t border-gray-200 pt-3"><span>{currency}{exp.pricePerPerson.toLocaleString("en-IN")} × {guests}</span><b className="font-semibold">Total {currency}{total.toLocaleString("en-IN")}</b></div>
-            <button type="button" onClick={book} disabled={busy} className="bg-blue-600 hover:bg-blue-700 text-white rounded-md py-3 font-medium disabled:opacity-60">{busy ? "Holding your spots…" : user ? "Book now" : "Sign in to book"}</button>
-            <p className="text-xs text-gray-500">Your spots are held for 30 minutes while you pay from My Bookings. You pay AtStay, never the provider directly.</p>
+            <button type="button" onClick={book} disabled={busy} className="bg-blue-600 hover:bg-blue-700 text-white rounded-md py-3 font-medium disabled:opacity-60">{PAYMENT_FORM_URL ? "Book & pay" : busy ? "Holding your spots…" : user ? "Book now" : "Sign in to book"}</button>
+            <p className="text-xs text-gray-500">{PAYMENT_FORM_URL ? "Pay securely on Cashfree. We confirm your slot with the provider. You pay AtStay, never the provider directly." : "Your spots are held for 30 minutes while you pay from My Bookings. You pay AtStay, never the provider directly."}</p>
           </div>
         </div>
       </div>
+      {paySummary && <PayByForm summary={paySummary} onClose={() => setPaySummary(null)} />}
     </div>
   );
 };

@@ -42,6 +42,8 @@ jobs:
           VITE_DEMO_MODE: "true"
           VITE_ROUTER: hash
           VITE_CASHFREE_MODE: sandbox
+          # Interim payments until the Cashfree PG API is approved (see client/src/components/PayByForm.jsx)
+          VITE_PAYMENT_FORM_URL: https://payments.cashfree.com/forms/atstay
         run: |
           npm ci
           npx vite build --base ./

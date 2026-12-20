@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { useAppContext } from './../context/AppContext'
 import { roomCommonData } from '../assets/assets'
 import NearbyExperiences from '../components/NearbyExperiences'
+import PayByForm, { PAYMENT_FORM_URL, bookingRef, nightsBetween } from '../components/PayByForm'
 import toast from 'react-hot-toast';
 import { useAuth, useClerk } from '@clerk/clerk-react';
 const RoomDetails = () => {
@@ -21,6 +22,7 @@ const RoomDetails = () => {
     const [pendingBooking, setPendingBooking] = useState(false);
     const [loading, setLoading] = useState(false);
     const [checkingAvailability, setCheckingAvailability] = useState(false);
+    const [paySummary, setPaySummary] = useState(null);
 
     //Check if the Room is available 
 
@@ -67,6 +69,25 @@ const RoomDetails = () => {
     const OnSubmitHandler = async (e) => {
       try {
         e.preventDefault();
+        // Interim: pay through AtStay's Cashfree Payment Form (no sign-in needed).
+        if (PAYMENT_FORM_URL) {
+          if (!checkInDate || !checkOutDate || checkInDate >= checkOutDate) {
+            toast.error('Check-out must be after check-in');
+            return;
+          }
+          const nights = nightsBetween(checkInDate, checkOutDate);
+          const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+          setPaySummary({
+            ref: bookingRef(room.hotel.name, checkInDate),
+            title: `${room.hotel.name}, ${room.roomType}`,
+            lines: [
+              `${fmt(checkInDate)} to ${fmt(checkOutDate)} (${nights} night${nights > 1 ? 's' : ''})`,
+              `${guests} guest${Number(guests) > 1 ? 's' : ''} · ₹${room.pricePerNight.toLocaleString('en-IN')} a night, taxes included`,
+            ],
+            total: room.pricePerNight * nights,
+          });
+          return;
+        }
         setLoading(true);
         
         if(!isAvailable) {
@@ -256,10 +277,11 @@ const RoomDetails = () => {
           className='bg-primary hover:bg-primary-dull
           active:scale-95 transition-all text-white rounded-md max-md:w-full 
           max-md:mt-6 md:px-25 py-3 md:py-4 text-base cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'>
-          {loading ? "Processing..." : checkingAvailability ? "Checking..." : isAvailable ? "Book Now" : "Check Availability"} 
+          {PAYMENT_FORM_URL ? "Book & Pay" : loading ? "Processing..." : checkingAvailability ? "Checking..." : isAvailable ? "Book Now" : "Check Availability"} 
           </button>
 
       </form>
+      {paySummary && <PayByForm summary={paySummary} onClose={() => setPaySummary(null)} />}
 
        {/* Common Specifications */}
        <div className='mt-25 space-y-4'>

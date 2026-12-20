@@ -35,7 +35,7 @@ if (!PUBLISHABLE_KEY) {
         <App />
         {DEMO && (
           <div style={{ position: "fixed", left: 12, bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", zIndex: 40, background: "#111827", color: "#fff", fontSize: 12, padding: "6px 12px", borderRadius: 999, fontFamily: "Outfit, system-ui, sans-serif", pointerEvents: "none", boxShadow: "0 4px 14px rgba(0,0,0,.2)" }}>
-            Test site · sample data · no real payments
+            {import.meta.env.VITE_PAYMENT_FORM_URL ? "Preview site · payments by Cashfree" : "Test site · sample data · no real payments"}
           </div>
         )}
       </AppProvider>
